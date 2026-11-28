@@ -17,7 +17,7 @@ export default async function MinaSidorStatus({ tillstand, adminRow }) {
         <p>Kontot är inte kopplat till något bolag.</p>
         <p>
           <Link className="qs-btn" href="/for-bolag/registrera" style={{ display: "inline-block", width: "auto", padding: "11px 20px" }}>
-            Ta över ert bolag
+            Hitta ert bolag
           </Link>
         </p>
         <p className="note">
