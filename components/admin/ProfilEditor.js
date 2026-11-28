@@ -14,7 +14,10 @@ import { ISO_CERTIFIERINGAR } from "@/lib/iso";
 // egen Spara-knapp under den — två sidor limmade på varandra, med logotypfältet
 // dubblerat i båda. Ingenting här är låst bakom premium: fälten är det kunden
 // väljer leverantör utifrån, så en tom profil kostar registret mer än den ger.
-export default function ProfilEditor({ company }) {
+// Med utkastMapp satt (utkast/<user_id>) redigeras ett utkast medan ansökan
+// granskas: det sparas på ansökan och publiceras först vid godkännandet.
+export default function ProfilEditor({ company, utkastMapp = null }) {
+  const bildmapp = utkastMapp || company.id;
   const [logo, setLogo] = useState(company.logo || "");
   const [vision, setVision] = useState(company.vision || "");
   const [description, setDescription] = useState(company.description || "");
@@ -124,7 +127,7 @@ export default function ProfilEditor({ company }) {
     setStatus("loading");
     setError("");
 
-    const res = await fetch("/api/profil/grunduppgifter", {
+    const res = await fetch(utkastMapp ? "/api/profil/utkast" : "/api/profil/grunduppgifter", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -168,7 +171,13 @@ export default function ProfilEditor({ company }) {
   return (
     <form onSubmit={handleSubmit} style={{ marginTop: 24 }}>
       <div className="auth-panel">
-        <h3 style={{ marginTop: 0 }}>Er profil</h3>
+        <h3 style={{ marginTop: 0 }}>{utkastMapp ? "Börja på er profil" : "Er profil"}</h3>
+        {utkastMapp ? (
+          <p style={{ fontSize: 13, color: "var(--color-muted)", marginBottom: 0 }}>
+            Medan vi granskar ansökan kan ni fylla i profilen. Den sparas som ett utkast och syns inte för
+            någon förrän ansökan är godkänd. Då publiceras den direkt, så att ni är synliga från första dagen.
+          </p>
+        ) : (
         <p style={{ fontSize: 13, color: "var(--color-muted)", marginBottom: 0 }}>
           Det här är uppgifterna ni själva svarar för, och allt här syns för den som söker
           leverantör. Även nyckeltalen: de kom från Bolagsverket och årsredovisningar, men är era
@@ -176,6 +185,7 @@ export default function ProfilEditor({ company }) {
           själva ändå går att jämföra med en hämtad ur en årsredovisning. Organisationsnummer och
           bolagsnamn ändrar vi åt er; hör av er så gör vi det.
         </p>
+        )}
       </div>
 
       <div className="auth-panel" style={{ marginTop: 20 }}>
@@ -184,7 +194,7 @@ export default function ProfilEditor({ company }) {
           label="Logotyp"
           value={logo}
           onChange={setLogo}
-          companyId={company.id}
+          companyId={bildmapp}
           folder="logo"
           shape="square"
         />
@@ -521,7 +531,7 @@ export default function ProfilEditor({ company }) {
           Bilder från verksamheten. De säger ofta mer om hur det är att arbeta med er än en text
           gör.
         </p>
-        <BildspelField companyId={company.id} value={slideshow} onChange={setSlideshow} />
+        <BildspelField companyId={bildmapp} value={slideshow} onChange={setSlideshow} />
       </div>
       </div>
 
@@ -530,12 +540,14 @@ export default function ProfilEditor({ company }) {
       )}
       {status === "sparat" && (
         <p style={{ color: "var(--color-success)", fontSize: 13, marginTop: 16 }}>
-          Sparat. Ändringarna syns på er profil inom några minuter.
+          {utkastMapp
+            ? "Sparat som utkast. Profilen publiceras så snart ansökan är godkänd."
+            : "Sparat. Ändringarna syns på er profil inom några minuter."}
         </p>
       )}
 
       <button className="qs-btn" type="submit" disabled={status === "loading"} style={{ marginTop: 20 }}>
-        {status === "loading" ? "Sparar..." : "Spara"}
+        {status === "loading" ? "Sparar..." : utkastMapp ? "Spara utkast" : "Spara"}
       </button>
     </form>
   );

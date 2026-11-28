@@ -5,6 +5,8 @@ import { isPlatformAdmin } from "@/lib/platformAdmin";
 import KontoansokanKo from "@/components/admin/KontoansokanKo";
 import { domanMatchar } from "@/lib/overtagande";
 import { slaUppOrgnr } from "@/lib/foretagsuppslag";
+import { hamtaUtkast, utkastSomFormular } from "@/lib/profilutkast";
+import { profilFullstandighet } from "@/lib/profilFullstandighet";
 
 export const dynamic = "force-dynamic";
 
@@ -107,6 +109,16 @@ export default async function KontoansokningarPage() {
   );
   const bolagsverketPer = Object.fromEntries(lagen);
 
+  // Hur mycket av profilen den sökande hunnit fylla i. Ett genomarbetat utkast
+  // säger något om att det är ett riktigt bolag.
+  const utkasten = await Promise.all(
+    (ansokningar ?? []).map(async (a) => {
+      const utkast = await hamtaUtkast(admin, a.id);
+      return [a.id, utkast ? profilFullstandighet(utkastSomFormular({}, utkast)) : null];
+    })
+  );
+  const utkastPer = Object.fromEntries(utkasten);
+
   const berikade = (ansokningar ?? []).map((a) => {
     const siffror = (a.claimed_org_number || "").replace(/\D/g, "");
     const nyckel = siffror.length === 10 ? `${siffror.slice(0, 6)}-${siffror.slice(6)}` : null;
@@ -124,6 +136,7 @@ export default async function KontoansokningarPage() {
       epost,
       epostBekraftad: Boolean(konto?.email_confirmed_at),
       bolagsverket: bolagsverketPer[a.id],
+      profilutkast: utkastPer[a.id],
       registretsWebbplats: foreslaget?.link ?? null,
       domanMatchar: domanMatchar(epost, foreslaget?.link ?? a.claimed_website),
     };

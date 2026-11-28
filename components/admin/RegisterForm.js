@@ -5,7 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { YRKESOMRADEN, TJANSTER } from "@/lib/taxonomy";
-import { domanMatchar } from "@/lib/overtagande";
+import { domanMatchar, domanUrEpost } from "@/lib/overtagande";
+import { arGratisadress } from "@/lib/gratisadresser";
 import { useSessionDraft } from "@/lib/useSessionDraft";
 import Turnstile, { TURNSTILE_SITE_KEY } from "@/components/Turnstile";
 import MultiSelectField from "@/components/MultiSelectField";
@@ -72,7 +73,8 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
   useEffect(() => {
     if (steg !== "uppgifter" || website) return;
     const domain = String(email || "").split("@")[1];
-    if (domain) patch({ website: `www.${domain.trim().toLowerCase()}` });
+    // En gmail-adress säger inget om bolagets webbplats.
+    if (domain && !arGratisadress(domain.trim())) patch({ website: `www.${domain.trim().toLowerCase()}` });
   }, [steg, website, email, patch]);
 
   // Registrets svar sparas inte i utkastet, så en omladdning mitt i formuläret
@@ -153,6 +155,15 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
   // Stämmer inte adressen får personen veta det här, innan något skickats, och
   // väljer själv om ansökan ska granskas för hand.
   const adressMatchar = domanMatchar(epost, register?.doman ? `https://${register.doman}` : null);
+  // Privat e-post (gmail, hotmail ...) kan aldrig visa att personen hör till
+  // bolaget. Det sägs direkt vid fältet, i stället för att märkas först när
+  // granskningen drar ut på tiden.
+  const gratisdoman = String(epost).includes("@") && arGratisadress(domanUrEpost(epost)) ? domanUrEpost(epost) : null;
+  const webbdoman = form.website
+    ? form.website.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] || null
+    : null;
+  const foreslagenDoman = register?.doman || webbdoman;
+
   const felDoman = Boolean(iRegistret && register.doman && String(epost).includes("@") && !adressMatchar);
 
   async function skicka(manuell = false) {
@@ -486,6 +497,19 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
                 Adressen matchar bolagets webbplats. Du blir administratör så snart den är bekräftad.
               </p>
             )}
+            {gratisdoman && !felDoman && (
+              <div className="login-notis" role="status" style={{ marginTop: 10 }}>
+                <p style={{ margin: 0 }}>
+                  <strong>{gratisdoman}</strong> är en privat e-posttjänst, så vi kan inte se att adressen hör till{" "}
+                  {form.companyName || register?.namn || "bolaget"}.
+                  {foreslagenDoman ? ` Använd hellre din jobbadress, till exempel namn@${foreslagenDoman}.` : " Använd hellre din jobbadress."}
+                </p>
+                <p style={{ margin: "8px 0 0" }}>
+                  Har du ingen sådan går det bra att skicka ändå. Granskningen tar då längre tid, och vi kan behöva
+                  ringa eller mejla för att bekräfta att du företräder bolaget.
+                </p>
+              </div>
+            )}
           </div>
           <div className="field">
             <label htmlFor="reg-password">Lösenord</label>
@@ -497,8 +521,9 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
       {felDoman && (
         <div className="login-notis" role="alert">
           <p style={{ marginTop: 0 }}>
-            Adressen matchar inte bolagets webbplats ({register.doman}). Byt till din adress på @{register.doman}{" "}
-            så går det direkt.
+            {gratisdoman
+              ? `${gratisdoman} är en privat e-posttjänst och kan inte kopplas till bolaget. Byt till din adress på @${register.doman} så går det direkt.`
+              : `Adressen matchar inte bolagets webbplats (${register.doman}). Byt till din adress på @${register.doman} så går det direkt.`}
           </p>
           <p style={{ marginBottom: 0 }}>
             Har ni en annan mejldomän, till exempel en koncernadress?{" "}
