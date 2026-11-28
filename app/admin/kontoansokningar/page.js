@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isPlatformAdmin } from "@/lib/platformAdmin";
 import KontoansokanKo from "@/components/admin/KontoansokanKo";
 import { domanMatchar } from "@/lib/overtagande";
+import { slaUppOrgnr } from "@/lib/foretagsuppslag";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +94,19 @@ export default async function KontoansokningarPage() {
   );
   const perAnsokan = Object.fromEntries(konton);
 
+  // Bolagsverkets läge för varje ansökan, så att granskaren ser om bolaget lever
+  // utan att slå upp det själv. Uppslagen cachas och kön är kort.
+  const lagen = await Promise.all(
+    (ansokningar ?? []).map(async (a) => {
+      if (!a.claimed_org_number) return [a.id, "saknar org.nummer"];
+      const svar = await slaUppOrgnr(a.claimed_org_number).catch(() => null);
+      if (!svar?.hittad || svar.aktiv === null) return [a.id, "kunde inte kontrolleras"];
+      if (svar.avregistrerad) return [a.id, "avregistrerat"];
+      return [a.id, svar.aktiv ? "aktivt" : "ej verksamt"];
+    })
+  );
+  const bolagsverketPer = Object.fromEntries(lagen);
+
   const berikade = (ansokningar ?? []).map((a) => {
     const siffror = (a.claimed_org_number || "").replace(/\D/g, "");
     const nyckel = siffror.length === 10 ? `${siffror.slice(0, 6)}-${siffror.slice(6)}` : null;
@@ -109,6 +123,7 @@ export default async function KontoansokningarPage() {
       foreslaget,
       epost,
       epostBekraftad: Boolean(konto?.email_confirmed_at),
+      bolagsverket: bolagsverketPer[a.id],
       registretsWebbplats: foreslaget?.link ?? null,
       domanMatchar: domanMatchar(epost, foreslaget?.link ?? a.claimed_website),
     };

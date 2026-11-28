@@ -9,6 +9,7 @@ import { clientIp } from "@/lib/requestIp";
 import { sendKontoansokanTillAdmins } from "@/lib/email";
 import { bedomOvertagande, hinderForOvertagande } from "@/lib/overtagande";
 import { bolagMedOrgnr, bolagMedSlug, efterBekraftelse } from "@/lib/overtagandeServer";
+import { slaUppOrgnr } from "@/lib/foretagsuppslag";
 
 const VALID_AREAS = new Set(Object.keys(YRKESOMRADEN));
 
@@ -101,7 +102,22 @@ export async function POST(request) {
   const hinder = bolag && hinderForOvertagande(bolag);
   if (hinder) return NextResponse.json({ error: hinder.text, kod: hinder.kod }, { status: 409 });
 
-  const bedomning = bedomOvertagande({ epost, bolag, manuell: manuell === true });
+  // Bolagsverkets besked om bolaget. Ett avregistrerat bolag stoppas, och ett
+  // som inte är verksamt (vilande, i likvidation) granskas alltid för hand. Svarar
+  // inte Bolagsverket släpps ansökan igenom: då får granskningen avgöra.
+  const orgnrAttKolla = nyttBolag?.orgNumber ?? bolag?.org_number ?? null;
+  const bolagsverket = orgnrAttKolla ? await slaUppOrgnr(orgnrAttKolla) : null;
+  if (bolagsverket?.avregistrerad) {
+    return NextResponse.json(
+      { error: "Bolaget är avregistrerat hos Bolagsverket och kan inte registreras.", kod: "avregistrerat" },
+      { status: 409 }
+    );
+  }
+  const ejVerksamt = bolagsverket?.hittad && bolagsverket.aktiv === false;
+
+  const bedomning = ejVerksamt
+    ? { lage: "granskning" }
+    : bedomOvertagande({ epost, bolag, manuell: manuell === true });
   if (bedomning.lage === "fel_doman") {
     return NextResponse.json(
       { error: `Adressen matchar inte bolagets webbplats (${bedomning.doman}).`, kod: "fel_doman", doman: bedomning.doman },
