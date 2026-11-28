@@ -37,11 +37,16 @@ export default async function RegistreraPage({ searchParams }) {
       <section className="hero" style={{ gridTemplateColumns: "1fr", maxWidth: 528, margin: "0 auto", paddingBottom: 28 }}>
         <div>
           <div className="eyebrow">För bemannings- och rekryteringsföretag</div>
-          <h1 className="hero-title">{forifyllt ? `Ta över ${forifyllt.namn}` : "Ta över ert bolag"}</h1>
+          <h1 className="hero-title">{forifyllt ? `Ta över ${forifyllt.namn}` : "Hitta ert bolag"}</h1>
           <p className="hero-sub">
-            {forifyllt && !forifyllt.doman
-              ? "Skapa ett konto och bekräfta din adress. Bolaget saknar webbplats i registret, så vi kontrollerar ansökan för hand. Sedan kan du fylla i profilen och bjuda in kollegor."
-              : "Skapa ett konto med en mejladress på bolagets egen domän. Bekräfta adressen, så är du bolagets administratör direkt och kan fylla i profilen och bjuda in kollegor."}
+            {/* Utan förvalt bolag vet vi ännu inte om det finns i registret, så
+                texten måste passa både den som tar över ett befintligt kort och
+                den som lägger till ett nytt bolag. */}
+            {!forifyllt
+              ? "Sök upp bolaget på namn eller org.nummer. Finns det redan hos oss tar du över profilen, och med en mejladress på bolagets egen domän är du administratör direkt. Finns det inte lägger vi till det efter en kort granskning."
+              : !forifyllt.doman
+                ? "Skapa ett konto och bekräfta din adress. Bolaget saknar webbplats i registret, så vi kontrollerar ansökan för hand. Sedan kan du fylla i profilen och bjuda in kollegor."
+                : "Skapa ett konto med en mejladress på bolagets egen domän. Bekräfta adressen, så är du bolagets administratör direkt och kan fylla i profilen och bjuda in kollegor."}
           </p>
         </div>
       </section>
