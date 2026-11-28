@@ -54,6 +54,10 @@ async function UnderGranskning({ adminRow }) {
     profil = data;
   }
 
+  // Ett bolag som saknades i registret har inget kort att koppla till. Då är
+  // det inte adressen som hindrar, utan att bolaget ska läggas till.
+  const nyttBolag = !adminRow?.claimed_company_id && !profil;
+
   const inskickad = adminRow?.created_at
     ? new Date(adminRow.created_at).toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })
     : null;
@@ -69,12 +73,14 @@ async function UnderGranskning({ adminRow }) {
         </h1>
         <p style={{ fontSize: 14.5 }}>
           {inskickad ? `Ansökan kom in ${inskickad}. ` : ""}
-          Adressen kunde inte kopplas till bolaget automatiskt, så en person på Recruitable kontrollerar den
-          och kopplar kontot till rätt bolagskort. Det tar vanligtvis en till två arbetsdagar.
+          {nyttBolag
+            ? "Bolaget fanns inte i registret, så en person på Recruitable kontrollerar uppgifterna och lägger till det. "
+            : "Adressen kunde inte kopplas till bolaget automatiskt, så en person på Recruitable kontrollerar den och kopplar kontot till rätt bolagskort. "}
+          Det tar vanligtvis en till två arbetsdagar.
         </p>
         <ol className="granskning-steg">
           <li className="klart">Konto skapat, adressen bekräftad och ansökan inskickad</li>
-          <li className="pagar">Recruitable granskar ansökan</li>
+          <li className="pagar">{nyttBolag ? "Recruitable granskar uppgifterna och lägger till bolaget" : "Recruitable granskar ansökan"}</li>
           <li>Ni får ett mejl när kontot är godkänt, och kan sedan fylla i profilen och svara på förfrågningar här</li>
         </ol>
         <p style={{ fontSize: 14 }}>

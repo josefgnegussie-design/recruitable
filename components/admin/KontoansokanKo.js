@@ -134,6 +134,12 @@ export default function KontoansokanKo({ ansokningar, automatiska: initialaAutom
               </span>
             </span>
           </div>
+          <div className="side-fact">
+            <span className="k">Bolagsverket</span>
+            <span className="v">
+              <span className={`ansokan-flagga ${a.bolagsverket === "aktivt" ? "ok" : "varning"}`}>{a.bolagsverket}</span>
+            </span>
+          </div>
           <div className="side-fact"><span className="k">Yrkesområden</span><span className="v">{a.claimed_focus_areas?.join(", ") || "—"}</span></div>
           <div className="side-fact"><span className="k">Tjänster</span><span className="v">{a.claimed_services?.join(", ") || "—"}</span></div>
 

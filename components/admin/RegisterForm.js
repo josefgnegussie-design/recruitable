@@ -258,6 +258,10 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
     );
   }
 
+  // Ett avregistrerat bolag kan inte ta emot uppdrag, så det stoppas redan här.
+  // Servern kontrollerar samma sak, eftersom knappen går att kringgå.
+  const avregistrerat = Boolean(lookup.info?.avregistrerad);
+
   const stegText = `Steg ${stegen.indexOf(steg) + 1} av ${stegen.length}`;
 
   if (steg === "bolag") {
@@ -289,11 +293,18 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
           />
           {lookup.status === "loading" && <p className="hint">Hämtar uppgifter…</p>}
           {lookup.status === "miss" && <p className="hint">{lookup.message}</p>}
-          {(lookup.info?.avregistrerad || lookup.info?.aktiv === false) && (
-            <p className="hint" style={{ color: "#c0392b" }}>
-              Registret anger bolaget som {lookup.info.avregistrerad ? "avregistrerat" : "ej verksamt"} — kontrollera
-              att org.numret stämmer.
+          {avregistrerat ? (
+            <p className="hint" style={{ color: "#c0392b" }} role="alert">
+              Bolaget är avregistrerat hos Bolagsverket och kan inte registreras. Kontrollera att org.numret stämmer.
+              Är bolaget verksamt? Mejla <a href="mailto:info@recruitable.se">info@recruitable.se</a>.
             </p>
+          ) : (
+            lookup.info?.aktiv === false && (
+              <p className="hint" style={{ color: "#c0392b" }}>
+                Bolagsverket anger bolaget som ej verksamt. Kontrollera att org.numret stämmer. Ansökan går att skicka,
+                men granskas då för hand.
+              </p>
+            )
           )}
           {register?.finns && !register.hinder && (
             <p className="hint" style={{ color: "var(--color-success)" }}>
@@ -306,11 +317,15 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
               {register.hinder}
             </p>
           )}
-          {register && !register.finns && lookup.status === "ok" && (
+          {register && !register.finns && lookup.status === "ok" && !avregistrerat && (
             <p className="hint">Bolaget finns inte i registret än. Vi lägger till det efter en kort granskning.</p>
           )}
         </div>
-        <button className="qs-btn" type="submit" disabled={Boolean(register?.hinder) || lookup.status === "loading"}>
+        <button
+          className="qs-btn"
+          type="submit"
+          disabled={Boolean(register?.hinder) || avregistrerat || lookup.status === "loading"}
+        >
           Nästa
         </button>
       </form>
