@@ -5,6 +5,7 @@ import { isPlatformAdmin } from "@/lib/platformAdmin";
 import { unikSlug } from "@/lib/slug";
 import { stamplaBolagsadmin } from "@/lib/bolagsadmin";
 import { sendKontoAvslagetTillBolag, sendKontoGodkantTillBolag } from "@/lib/email";
+import { publiceraUtkast } from "@/lib/profilutkast";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -223,6 +224,10 @@ export async function POST(request) {
     .maybeSingle();
 
   await stamplaBolagsadmin(admin, ansokan.user_id);
+
+  // Det den sökande fyllt i under granskningen publiceras nu, så att profilen
+  // är klar samma stund som kontot godkänns.
+  await publiceraUtkast(admin, ansokanId, bolagId);
 
   // Beskedet som registreringen lovar. Misslyckas det ska godkännandet ändå
   // stå fast; kontot fungerar oavsett om mejlet kom fram.

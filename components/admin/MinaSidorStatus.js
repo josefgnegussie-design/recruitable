@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { createPublicClient } from "@/lib/supabase/public";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { hamtaUtkast, utkastSomFormular } from "@/lib/profilutkast";
+import { profilFullstandighet } from "@/lib/profilFullstandighet";
 
 // Det Mina sidor visar när kontot inte är redo att administrera ett bolag.
 // Samma besked oavsett vilken flik man försökte nå, så att en sparad länk till
@@ -58,6 +61,10 @@ async function UnderGranskning({ adminRow }) {
   // det inte adressen som hindrar, utan att bolaget ska läggas till.
   const nyttBolag = !adminRow?.claimed_company_id && !profil;
 
+  // Hur långt profilutkastet kommit, för knappen nedan.
+  const utkast = adminRow?.id ? await hamtaUtkast(createAdminClient(), adminRow.id) : null;
+  const utkastFyllt = utkast ? profilFullstandighet(utkastSomFormular({}, utkast)) : null;
+
   const inskickad = adminRow?.created_at
     ? new Date(adminRow.created_at).toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })
     : null;
@@ -81,8 +88,22 @@ async function UnderGranskning({ adminRow }) {
         <ol className="granskning-steg">
           <li className="klart">Konto skapat, adressen bekräftad och ansökan inskickad</li>
           <li className="pagar">{nyttBolag ? "Recruitable granskar uppgifterna och lägger till bolaget" : "Recruitable granskar ansökan"}</li>
-          <li>Ni får ett mejl när kontot är godkänt, och kan sedan fylla i profilen och svara på förfrågningar här</li>
+          <li>Ni får ett mejl när kontot är godkänt. Då publiceras profilen och ni kan svara på förfrågningar här</li>
         </ol>
+        <div style={{ borderTop: "1px solid var(--color-hairline)", paddingTop: 16, marginTop: 4 }}>
+          <p style={{ fontSize: 14.5, marginTop: 0 }}>
+            {utkastFyllt
+              ? `Profilutkastet är ${utkastFyllt.ifyllda} av ${utkastFyllt.totalt} ifyllt. Det publiceras när ansökan är godkänd.`
+              : "Medan ni väntar kan ni börja fylla i profilen. Den publiceras när ansökan är godkänd, så att ni syns direkt."}
+          </p>
+          <Link
+            className="qs-btn"
+            href="/mina-sidor/profil"
+            style={{ display: "inline-block", width: "auto", padding: "11px 20px", color: "#fff", textDecoration: "none" }}
+          >
+            {utkastFyllt ? "Fortsätt med profilen" : "Börja fylla i profilen"}
+          </Link>
+        </div>
         <p style={{ fontSize: 14 }}>
           Frågor, eller har det gått mer än två arbetsdagar? Mejla{" "}
           <a href="mailto:info@recruitable.se">info@recruitable.se</a>.

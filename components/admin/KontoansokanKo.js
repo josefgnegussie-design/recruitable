@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { arGratisadress } from "@/lib/gratisadresser";
 
 // Granskningskön för kontoansökningar. Matchar ansökans org.nummer mot registret
 // så att det vanliga fallet blir ett klick — bolaget finns oftast redan bland de
@@ -123,6 +124,9 @@ export default function KontoansokanKo({ ansokningar, automatiska: initialaAutom
               {a.epost && !a.epostBekraftad && (
                 <span className="ansokan-flagga varning">adressen inte bekräftad</span>
               )}
+              {a.epost && arGratisadress(a.epost.split("@")[1]) && (
+                <span className="ansokan-flagga varning">privat e-posttjänst</span>
+              )}
             </span>
           </div>
           <div className="side-fact">
@@ -138,6 +142,12 @@ export default function KontoansokanKo({ ansokningar, automatiska: initialaAutom
             <span className="k">Bolagsverket</span>
             <span className="v">
               <span className={`ansokan-flagga ${a.bolagsverket === "aktivt" ? "ok" : "varning"}`}>{a.bolagsverket}</span>
+            </span>
+          </div>
+          <div className="side-fact">
+            <span className="k">Profilutkast</span>
+            <span className="v">
+              {a.profilutkast ? `${a.profilutkast.ifyllda} av ${a.profilutkast.totalt} fält ifyllda` : "inte påbörjat"}
             </span>
           </div>
           <div className="side-fact"><span className="k">Yrkesområden</span><span className="v">{a.claimed_focus_areas?.join(", ") || "—"}</span></div>
