@@ -8,8 +8,11 @@ import { hamtaBolagskonto, hamtaFlikraknare, hamtaForfragan, hamtaForfragningar,
 // En enskild förfrågan, dit mejlet till bolaget länkar. Visas i den vanliga
 // listan, framscrollad och markerad, så att bolaget kan svara direkt och ändå
 // se resten.
-export default async function ForfraganPage({ params }) {
+export default async function ForfraganPage({ params, searchParams }) {
   const { id } = await params;
+  // Hit kommer bolaget tillbaka från Stripe när krediterna köptes direkt från
+  // en förfrågan, så att det kan låsa upp den utan att leta upp den igen.
+  const { kop } = (await searchParams) ?? {};
 
   const konto = await hamtaBolagskonto();
   if (konto.tillstand) return <MinaSidorStatus tillstand={konto.tillstand} adminRow={konto.adminRow} />;
@@ -33,7 +36,7 @@ export default async function ForfraganPage({ params }) {
     : [...inquiries, forfragan].sort((a, b) => b.receivedAt.localeCompare(a.receivedAt));
 
   return (
-    <MinaSidorTabs {...raknare}>
+    <MinaSidorTabs {...raknare} kopStatus={kop}>
       <MinaSidorOversikt {...oversikt} />
       <InquiriesList inquiries={lista} initialHasMore={hasMore} markeradId={forfragan.recipientId} />
     </MinaSidorTabs>

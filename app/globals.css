@@ -1488,6 +1488,26 @@ nav.site-nav .utloggning-fel{font-size:12px;color:var(--rust-400);}
 a.oversikt-del:hover{border-color:var(--color-primary);}
 .oversikt-del b{font-weight:600;color:var(--color-ink, inherit);}
 .oversikt-atgard{margin-left:auto;font-size:12px;font-weight:600;color:var(--color-accent);}
+/* Krediter: lågt saldo i översikten, och fliken Krediter. */
+.oversikt-del.lagt-saldo{border-color:var(--color-warning);background:rgba(201,138,31,0.08);}
+.kredit-topp{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:16px;margin-top:24px;}
+@media (max-width:700px){.kredit-topp{grid-template-columns:1fr;}}
+.kredit-saldo{padding:20px;border:1px solid var(--color-hairline);border-radius:var(--radius-lg);background:var(--color-surface-card);}
+.kredit-saldo.lagt-saldo{border-color:var(--color-warning);background:rgba(201,138,31,0.06);}
+.kredit-saldo .etikett{font-family:var(--font-mono);font-size:11px;letter-spacing:0.6px;text-transform:uppercase;color:var(--color-muted);}
+.kredit-saldo .tal{display:block;font-size:44px;font-weight:600;line-height:1.1;margin:8px 0 2px;color:var(--color-ink);}
+.kredit-saldo .utgang{font-size:12.5px;color:var(--color-muted);margin:6px 0 0;}
+.kredit-paket{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;}
+.kredit-paketkort{position:relative;display:flex;flex-direction:column;gap:4px;padding:16px;border:1px solid var(--color-hairline);border-radius:var(--radius-lg);background:var(--color-surface-card);text-align:left;cursor:pointer;font:inherit;color:var(--color-body);}
+.kredit-paketkort:hover:not(:disabled){border-color:var(--color-primary);}
+.kredit-paketkort:disabled{opacity:0.6;cursor:default;}
+.kredit-paketkort.vanligast{border-color:var(--color-accent);}
+.kredit-paketkort .antal{font-size:18px;font-weight:600;color:var(--color-ink);}
+.kredit-paketkort .pris{font-size:15px;color:var(--color-ink);}
+.kredit-paketkort .per{font-size:12px;color:var(--color-muted);}
+.kredit-paketkort .marke{position:absolute;top:10px;right:10px;font-size:11px;font-weight:600;color:var(--color-accent);}
+.kredit-historik{margin-top:32px;}
+.kredit-historik .plus{color:var(--color-success);}
 
 /* ===== Upphandling ===== */
 .upp-sida{max-width:1180px;margin:0 auto;padding:12px 24px 64px;display:flex;flex-direction:column;gap:24px;}

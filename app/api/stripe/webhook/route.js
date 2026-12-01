@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe } from "@/lib/stripe";
+import { GILTIGHET_KOP_DAGAR, hittaPaket } from "@/lib/krediter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,48 +28,56 @@ export async function POST(request) {
 
   const admin = createAdminClient();
 
-  // Stripe hinner försöka dra betalningen flera gånger innan en
-  // prenumeration faktiskt avslutas. Under den tiden (past_due/unpaid) är
-  // bolaget fortfarande kund och behåller sin profil.
-  const GRACE_DAYS = 7;
+  // Lägger till ett betalt kreditköp. Antalet tas ur paketet på servern och
+  // beloppet ur sessionen (exkl. moms) — aldrig ur något klienten kunnat
+  // påverka. Databasen registrerar varje session högst en gång, så en
+  // omleverans från Stripe ger inte dubbla krediter.
+  async function laggTillKrediter(session) {
+    const companyId = Number(session.metadata?.companyId);
+    const paket = hittaPaket(session.metadata?.paket);
+    if (!companyId || !paket) {
+      // Kan inte bli rätt av att Stripe försöker igen — loggas och kvitteras.
+      console.error(`Kreditköp ${session.id} saknar bolag eller giltigt paket i metadata.`);
+      return;
+    }
 
-  // current_period_end ligger på prenumerationsraden i nyare API-versioner
-  // (paketet kör 2026-07-29.dahlia) — läser båda platserna för säkerhets skull.
-  function premiumUntilFrom(subscription) {
-    const end =
-      subscription.items?.data?.[0]?.current_period_end ?? subscription.current_period_end;
-    if (!end) return null;
-    return new Date((end + GRACE_DAYS * 24 * 60 * 60) * 1000).toISOString();
+    // Fakturan är kvittot i bolagets historik. Saknas den går köpet ändå igenom.
+    let kvittoUrl = null;
+    const fakturaId = typeof session.invoice === "string" ? session.invoice : session.invoice?.id;
+    if (fakturaId) {
+      try {
+        const faktura = await stripe.invoices.retrieve(fakturaId);
+        kvittoUrl = faktura.hosted_invoice_url || faktura.invoice_pdf || null;
+      } catch (err) {
+        console.error(`Kunde inte hämta faktura ${fakturaId}:`, err.message);
+      }
+    }
+
+    const { data: ny, error } = await admin.rpc("kredit_lagg_till_kop", {
+      p_company: companyId,
+      p_session: session.id,
+      p_antal: paket.antal,
+      p_belopp_ore: session.amount_subtotal ?? paket.prisOre,
+      p_dagar: GILTIGHET_KOP_DAGAR,
+      p_kvitto_url: kvittoUrl,
+    });
+    if (error) throw new Error(`Kunde inte lägga till krediter för bolag ${companyId}: ${JSON.stringify(error)}`);
+
+    // Stripe-kunden sparas på bolaget vid första köpet, så att nästa köp och
+    // fakturorna hamnar på samma kund.
+    if (ny && session.customer) {
+      const kundId = typeof session.customer === "string" ? session.customer : session.customer.id;
+      const { error: kundFel } = await admin
+        .from("companies")
+        .update({ stripe_customer_id: kundId })
+        .eq("id", companyId)
+        .is("stripe_customer_id", null);
+      if (kundFel) console.error(`Kunde inte spara Stripe-kund för bolag ${companyId}:`, JSON.stringify(kundFel));
+    }
   }
 
-  async function setPremium(companyId, { premium, customerId, subscriptionId, premiumUntil }) {
-    if (!companyId) return;
-    const update = { is_premium: premium };
-    if (customerId) update.stripe_customer_id = customerId;
-    if (subscriptionId) update.stripe_subscription_id = subscriptionId;
-    if (premium) update.premium_since = new Date().toISOString();
-    if (premiumUntil !== undefined) update.premium_until = premiumUntil;
-
-    const { data: uppdaterad, error } = await admin
-      .from("companies")
-      .update(update)
-      .eq("id", Number(companyId))
-      .select("slug")
-      .maybeSingle();
-    // Kastas vidare så att routen svarar med fel och Stripe gör om leveransen.
-    // Sväljs felet här tror Stripe att allt gick bra och statusen blir
-    // permanent fel — bolaget står kvar som obetalt trots betalning.
-    if (error) throw new Error(`Kunde inte uppdatera premium-status för bolag ${companyId}: ${JSON.stringify(error)}`);
-
-    // Profilsidan är ISR-cachad; utan detta syns köpet först efter
-    // omvalideringsfönstret. Sedan profilerna fick slugar ligger den cachade
-    // sidan under slugen — /bolag/<id> är numera bara en omdirigering, och att
-    // avcacha den hade lämnat den riktiga sidan orörd.
-    revalidatePath(`/bolag/${uppdaterad?.slug || companyId}`);
-  }
-
-  // Samma sak som setPremium, men för ett enskilt kontor (se
-  // /api/stripe/skapa-kontor-checkout) istället för hela bolaget.
+  // Ett betalt kontor (se /api/stripe/skapa-kontor-checkout). Kontoren är en
+  // egen prenumeration och berörs inte av krediterna.
   async function setOfficePaid(officeId, { paid, subscriptionId, checkoutSessionId }) {
     if (!officeId) return;
     const update = { paid };
@@ -85,35 +93,26 @@ export async function POST(request) {
   // tre dygn). Ett 200-svar på en misslyckad skrivning gör felet permanent.
   try {
     switch (event.type) {
-      case "checkout.session.completed": {
+      case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded": {
         const session = event.data.object;
+
+        if (session.metadata?.typ === "krediter") {
+          // Kort är betalda när sessionen slutförs. Betalsätt som dras senare
+          // kommer som async_payment_succeeded, och krediterna väntar på det.
+          if (session.payment_status === "paid") await laggTillKrediter(session);
+          break;
+        }
+
         const officeId = session.metadata?.officeId;
-        if (officeId) {
+        if (officeId && event.type === "checkout.session.completed") {
           await setOfficePaid(officeId, {
             paid: true,
             subscriptionId: session.subscription,
             checkoutSessionId: session.id,
           });
-          break;
         }
-        const companyId = session.metadata?.companyId || session.client_reference_id;
-        // Sessionen bär ingen periodinformation — hämtar prenumerationen så att
-        // premium_until är satt från första stund och bevakningen har ett facit.
-        let premiumUntil;
-        if (session.subscription) {
-          try {
-            const subscription = await stripe.subscriptions.retrieve(session.subscription);
-            premiumUntil = premiumUntilFrom(subscription);
-          } catch (err) {
-            console.error(`Kunde inte hämta prenumeration ${session.subscription}:`, err.message);
-          }
-        }
-        await setPremium(companyId, {
-          premium: true,
-          customerId: session.customer,
-          subscriptionId: session.subscription,
-          premiumUntil,
-        });
+        // Premium-prenumerationen är ersatt av krediterna och säljs inte längre.
         break;
       }
 
@@ -126,40 +125,18 @@ export async function POST(request) {
         // med all sannolikhet betalar inom något dygn.
         const inDunning = status === "past_due" || status === "unpaid";
 
+        // Bara kontoren har prenumerationer kvar; Premium är ersatt av krediterna.
         const officeId = subscription.metadata?.officeId;
-        if (officeId) {
-          if (!inDunning) await setOfficePaid(officeId, { paid: paying, subscriptionId: subscription.id });
-          break;
+        if (officeId && !inDunning) {
+          await setOfficePaid(officeId, { paid: paying, subscriptionId: subscription.id });
         }
-
-        const companyId = subscription.metadata?.companyId;
-        if (!companyId) break;
-
-        if (inDunning) {
-          console.warn(`Bolag ${companyId}: prenumerationen är ${status}, behåller premium under respitperioden.`);
-          break;
-        }
-
-        await setPremium(companyId, {
-          premium: paying,
-          customerId: subscription.customer,
-          subscriptionId: subscription.id,
-          premiumUntil: paying ? premiumUntilFrom(subscription) : null,
-        });
         break;
       }
 
       case "customer.subscription.deleted": {
         const subscription = event.data.object;
         const officeId = subscription.metadata?.officeId;
-        if (officeId) {
-          await setOfficePaid(officeId, { paid: false });
-          break;
-        }
-        const companyId = subscription.metadata?.companyId;
-        if (companyId) {
-          await setPremium(companyId, { premium: false, premiumUntil: null });
-        }
+        if (officeId) await setOfficePaid(officeId, { paid: false });
         break;
       }
 

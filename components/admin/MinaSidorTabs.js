@@ -17,6 +17,7 @@ import { usePathname } from "next/navigation";
 const FLIKAR = [
   { href: "/mina-sidor", namn: "Förfrågningar" },
   { href: "/mina-sidor/profil", namn: "Profil" },
+  { href: "/mina-sidor/krediter", namn: "Krediter" },
   { href: "/mina-sidor/kontor", namn: "Kontor" },
   { href: "/mina-sidor/konto", namn: "Konto" },
 ];
@@ -44,10 +45,22 @@ export function useObesvarade() {
   return useContext(AntalObesvaradeKontext);
 }
 
+// Bolagets kreditsaldo. Ligger här av samma skäl som räknaren ovan: fliken,
+// översikten och förfrågningslistan visar samma siffra, och den ändras när
+// bolaget låser upp en förfrågan. null = okänt (gick inte att läsa).
+const KreditKontext = createContext({ saldo: null, setSaldo: () => {} });
+
+export function useKrediter() {
+  return useContext(KreditKontext);
+}
+
 const BESKED = {
-  premium: {
-    klart: { ok: true, text: "Tack! Betalningen är mottagen och premium aktiveras inom kort." },
-    avbrutet: { ok: false, text: "Uppgraderingen avbröts — inget drogs från kortet." },
+  kop: {
+    klart: {
+      ok: true,
+      text: "Tack! Betalningen är mottagen. Krediterna dyker upp i saldot inom någon minut, och kvittot finns under Krediter.",
+    },
+    avbrutet: { ok: false, text: "Köpet avbröts — inget drogs från kortet." },
   },
   kontor: {
     klart: { ok: true, text: "Tack! Betalningen är mottagen och kontoret aktiveras inom kort." },
@@ -55,12 +68,20 @@ const BESKED = {
   },
 };
 
-export default function MinaSidorTabs({ obesvarade: initialtObesvarade, antalKontor, premiumStatus, officeStatus, children }) {
+export default function MinaSidorTabs({
+  obesvarade: initialtObesvarade,
+  antalKontor,
+  saldo: initialtSaldo = null,
+  kopStatus,
+  officeStatus,
+  children,
+}) {
   const pathname = usePathname();
   // Räknas i databasen och kommer med varje sida, så den stämmer vid varje
   // flikbyte. Lokalt minskas den bara när bolaget svarar på den här sidan.
   const [obesvarade, setObesvarade] = useState(initialtObesvarade);
-  const besked = [BESKED.premium[premiumStatus], BESKED.kontor[officeStatus]].filter(Boolean);
+  const [saldo, setSaldo] = useState(initialtSaldo);
+  const besked = [BESKED.kop[kopStatus], BESKED.kontor[officeStatus]].filter(Boolean);
 
   function andraObesvarade(diff) {
     setObesvarade((n) => Math.max(0, n + diff));
@@ -92,6 +113,7 @@ export default function MinaSidorTabs({ obesvarade: initialtObesvarade, antalKon
           if (f.href === "/mina-sidor" && obesvarade > 0) {
             namn += ` · ${obesvarade} ${obesvarade === 1 ? "ny" : "nya"}`;
           }
+          if (f.href === "/mina-sidor/krediter" && saldo !== null) namn += ` (${saldo})`;
           if (f.href === "/mina-sidor/kontor" && antalKontor > 0) namn += ` (${antalKontor})`;
           return (
             <Link
@@ -107,7 +129,9 @@ export default function MinaSidorTabs({ obesvarade: initialtObesvarade, antalKon
       </nav>
 
       <ObesvaradeKontext.Provider value={andraObesvarade}>
-        <AntalObesvaradeKontext.Provider value={obesvarade}>{children}</AntalObesvaradeKontext.Provider>
+        <AntalObesvaradeKontext.Provider value={obesvarade}>
+          <KreditKontext.Provider value={{ saldo, setSaldo }}>{children}</KreditKontext.Provider>
+        </AntalObesvaradeKontext.Provider>
       </ObesvaradeKontext.Provider>
     </div>
   );

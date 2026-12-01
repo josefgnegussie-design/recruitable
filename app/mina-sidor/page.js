@@ -12,10 +12,9 @@ const STRIPE_UTFALL = new Set(["klart", "avbrutet"]);
 export default async function MinaSidorPage({ searchParams }) {
   const params = await searchParams;
 
-  // Stripe skickade tidigare tillbaka hit med ?premium= och ?kontor=, och
-  // betalningar som påbörjades före bytet till egna flikadresser kommer
-  // fortfarande den vägen. Beskedet hör hemma på fliken betalningen gällde.
-  if (STRIPE_UTFALL.has(params?.premium)) redirect(`/mina-sidor/profil?premium=${params.premium}`);
+  // Stripe skickade tidigare tillbaka hit med ?kontor=, och betalningar som
+  // påbörjades före bytet till egna flikadresser kommer fortfarande den vägen.
+  // Beskedet hör hemma på fliken betalningen gällde.
   if (STRIPE_UTFALL.has(params?.kontor)) redirect(`/mina-sidor/kontor?kontor=${params.kontor}`);
 
   const konto = await hamtaBolagskonto();
