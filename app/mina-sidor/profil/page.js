@@ -1,14 +1,13 @@
 import MinaSidorTabs from "@/components/admin/MinaSidorTabs";
 import MinaSidorStatus from "@/components/admin/MinaSidorStatus";
 import ProfilEditor from "@/components/admin/ProfilEditor";
-import PremiumManageButton from "@/components/admin/PremiumManageButton";
 import Link from "next/link";
 import { hamtaBolagskonto, hamtaFlikraknare } from "@/lib/minaSidor";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { hamtaUtkast, utkastSomFormular } from "@/lib/profilutkast";
 
 const PROFIL_KOLUMNER =
-  "id, name, is_premium, vision, description, focus, services, recruiting_roles, link, contact, " +
+  "id, name, vision, description, focus, services, recruiting_roles, link, contact, " +
   "ka, iso_certifications, slideshow, addresses, logo, surveys, company_key_figures, " +
   // Nyckeltalen är bolagets egna sedan migration_nyckeltal.sql.
   "revenue, revenue_year, employees, employees_year, founded";
@@ -74,15 +73,11 @@ export default async function ProfilPage({ searchParams }) {
 
   // Hela profilen redigeras av alla verifierade bolag. Fälten är precis det
   // en kund väljer leverantör utifrån, så en betalvägg här gör registret
-  // sämre för den sida som flödet börjar hos. Prenumerationen ska i stället
-  // knytas till förfrågningarna — knappen nedan finns kvar så länge, så att
-  // de som redan betalar kan se och avsluta sin prenumeration.
+  // sämre för den sida som flödet börjar hos. Betalningen sitter i stället på
+  // förfrågningarna, med krediter — se lib/krediter.js.
   return (
-    <MinaSidorTabs {...raknare} premiumStatus={params?.premium}>
+    <MinaSidorTabs {...raknare}>
       <ProfilEditor company={company} />
-      {/* Prenumerationen är ägarens ansvar — knappen leder till Stripes
-          portal, där den som kommer in kan säga upp abonnemanget. */}
-      {company?.is_premium && adminRow.ar_agare && <PremiumManageButton />}
     </MinaSidorTabs>
   );
 }

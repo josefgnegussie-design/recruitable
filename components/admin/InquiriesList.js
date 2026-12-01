@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { MAX_ORD_I_SVAR, raknaOrd } from "@/lib/inquiries";
-import { useAndraObesvarade } from "@/components/admin/MinaSidorTabs";
+import { useAndraObesvarade, useKrediter } from "@/components/admin/MinaSidorTabs";
+import { kreditkostnad, krediterText } from "@/lib/krediter";
 import { arbetsstalleText, formateraDatum, tidplanRader } from "@/lib/upphandlingInbjudan";
 import { detaljEtiketter } from "@/lib/forfraganDetaljer";
 
@@ -63,6 +65,7 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
   // Får skillnaden i antal obesvarade när bolaget svarar, så att räknaren på
   // fliken följer med utan omladdning.
   const andraObesvarade = useAndraObesvarade();
+  const { saldo, setSaldo } = useKrediter();
   const [inquiries, setInquiries] = useState(initialInquiries);
   const [updatingId, setUpdatingId] = useState(null);
   const [hasMore, setHasMore] = useState(initialHasMore);
@@ -116,15 +119,22 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ recipientId, status, meddelande: meddelande || null }),
     });
+    const svar = await res.json().catch(() => ({}));
 
     if (!res.ok) {
-      const svar = await res.json().catch(() => ({}));
-      setFel((f) => ({ ...f, [recipientId]: svar.error || "Kunde inte spara beslutet." }));
+      // Slut på krediter är inget fel i vanlig mening — svaret säger vad som
+      // saknas, och kortet visar vägen till att köpa fler.
+      setFel((f) => ({
+        ...f,
+        [recipientId]: { text: svar.error || "Kunde inte spara beslutet.", saknarKrediter: svar.kod === "saknar_krediter" },
+      }));
+      if (typeof svar.saldo === "number") setSaldo(svar.saldo);
       setUpdatingId(null);
       return;
     }
 
     setFel((f) => ({ ...f, [recipientId]: null }));
+    if (typeof svar.saldo === "number") setSaldo(svar.saldo);
 
     const forra = inquiries.find((inq) => inq.recipientId === recipientId)?.status;
     if (forra === "pending" && status !== "pending") andraObesvarade?.(-1);
@@ -140,7 +150,11 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
     }
 
     setInquiries((prev) =>
-      prev.map((inq) => (inq.recipientId === recipientId ? { ...inq, status, ...extra } : inq))
+      prev.map((inq) =>
+        inq.recipientId === recipientId
+          ? { ...inq, status, ...extra, unlocked: inq.unlocked || status === "accepted" }
+          : inq
+      )
     );
     setUpdatingId(null);
   }
@@ -205,7 +219,10 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
       )}
 
       {synliga.map((inq) => {
-        const unlocked = inq.status === "accepted" && inq.requester_name;
+        // Upplåst = betald (eller accepterad före krediterna). En upplåst
+        // förfrågan som sedan fått ett nej behåller sina kontaktuppgifter.
+        const unlocked = inq.unlocked && inq.requester_name;
+        const kostnad = kreditkostnad(inq);
         return (
           <div
             className={`auth-panel${inq.recipientId === markeradId ? " forfragan-markerad" : ""}`}
@@ -273,7 +290,8 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
                 </>
               ) : (
                 <span className="note" style={{ fontSize: 12.5 }}>
-                  Kontaktuppgifter visas här så snart ni accepterat förfrågan.
+                  Kontaktuppgifterna visas när ni låser upp förfrågan ({krediterText(kostnad)}).
+                  {saldo !== null && ` Ni har ${krediterText(saldo)}.`}
                 </span>
               )}
               <button
@@ -282,7 +300,7 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
                 disabled={updatingId === inq.recipientId || raknaOrd(meddelanden[inq.recipientId]) > MAX_ORD_I_SVAR}
                 onClick={() => setStatus(inq.recipientId, "accepted")}
               >
-                Acceptera
+                {inq.unlocked ? "Acceptera" : `Lås upp och acceptera · ${krediterText(kostnad)}`}
               </button>
               <button
                 type="button"
@@ -324,7 +342,10 @@ export default function InquiriesList({ inquiries: initialInquiries, initialHasM
 
             {fel[inq.recipientId] && (
               <p style={{ color: "var(--color-error)", fontSize: 13, margin: "8px 0 0" }}>
-                {fel[inq.recipientId]}
+                {fel[inq.recipientId].text}{" "}
+                {fel[inq.recipientId].saknarKrediter && (
+                  <Link href={`/mina-sidor/krediter?forfragan=${inq.recipientId}`}>Köp krediter</Link>
+                )}
               </p>
             )}
           </div>
