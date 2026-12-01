@@ -6,8 +6,9 @@ const FAQ = [
     a: "Från offentlig bolagsdata (Bolagsverket, via bland annat Allabolag, Ratsit och Bolagsfakta) samt respektive bolags egna webbplatser. Orter och koordinater bygger på GeoNames postnummerregister (CC BY 4.0). Varje bolagsprofil visar när informationen senast kontrollerades.",
   },
   {
+    id: "rangordning",
     q: "Rangordnar eller rekommenderar ni bolag?",
-    a: "Nej. Vi tar inte ställning för enskilda bolag och har inga kommersiella relationer som påverkar vilken data som visas. Alla bolag presenteras utifrån samma uppgifter, och det är ni som avgör vad som passar er verksamhet.",
+    a: "Vi rekommenderar inga enskilda bolag, och ingen kan betala för en bättre placering. Träfflistan sorteras efter hur väl bolagen passar det ni sökt på: bolag med säte på orten först, sedan de som själva angett yrkesområdet. Vid lika träff visas först bolag som kan svara er direkt via Recruitable, sedan bolag med auktorisation eller kollektivavtal och bolag med komplett profil. Övrig ordning blandas varje dag, så att inget bolag gynnas av sitt namn. Det är alltid ni som väljer vilka bolag som får förfrågan.",
   },
   {
     q: "Vilka bolag ingår i registret?",
@@ -72,7 +73,7 @@ export default function OmOssPage() {
         <h2>Frågor och svar</h2>
         <div className="faq-list">
           {FAQ.map((item) => (
-            <div className="faq-item" key={item.q}>
+            <div className="faq-item" key={item.q} id={item.id}>
               <p className="faq-q">{item.q}</p>
               <p className="faq-a">{item.a}</p>
             </div>

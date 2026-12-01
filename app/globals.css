@@ -1874,3 +1874,8 @@ a.oversikt-del:hover{border-color:var(--color-primary);}
   .nk-oppen .nk-karta-ram{height:360px;}
   .nk-lista{max-height:none;}
 }
+
+/* Rangordningen i förfrågningsguiden: förklaringen ovanför listan och skälen på korten. */
+.sorteringsnot{font-size:13.5px;color:var(--color-body);max-width:62ch;margin:0;}
+.card-skal{margin:0 0 10px;}
+.card-skal .tag.tag-svarar{background:var(--color-primary);border-color:var(--color-primary);color:#fff;}

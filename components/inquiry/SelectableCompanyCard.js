@@ -5,6 +5,19 @@ import CompanyCities from "@/components/CompanyCities";
 import { bolagsUrl } from "@/lib/slug";
 import Bildspel from "@/components/Bildspel";
 
+// Varför bolaget står där det står i listan, i samma ordning som sorteringen
+// (lib/rangordning.js). Auktorisation, kollektivavtal och beskrivning syns redan
+// på kortet och upprepas inte här.
+function skalText(r) {
+  if (!r) return [];
+  const rader = [];
+  if (r.paOrten === "huvudort") rader.push("Säte på orten");
+  if (r.paOrten === "kontor") rader.push("Kontor på orten");
+  if (r.egenUppgift) rader.push("Anger själv inriktningen");
+  if (r.svarar) rader.push("Svarar via Recruitable");
+  return rader;
+}
+
 export default function SelectableCompanyCard({ company: c, selected, onToggle }) {
   return (
     <div className={`card selectable${selected ? "" : " excluded"}`} onClick={() => onToggle(c.id)}>
@@ -24,6 +37,15 @@ export default function SelectableCompanyCard({ company: c, selected, onToggle }
           </label>
         </div>
       </div>
+      {skalText(c.rangordning).length > 0 && (
+        <div className="tag-row card-skal">
+          {skalText(c.rangordning).map((t) => (
+            <span className={`tag${t === "Svarar via Recruitable" ? " tag-svarar" : ""}`} key={t}>
+              {t}
+            </span>
+          ))}
+        </div>
+      )}
       <Faktaruta company={c} />
       <CompanyTags services={c.services} focus={c.focus} />
       <CompanyCities cities={c.officeCities} city={c.city} />
