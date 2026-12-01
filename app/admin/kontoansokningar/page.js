@@ -7,6 +7,7 @@ import { domanMatchar } from "@/lib/overtagande";
 import { slaUppOrgnr } from "@/lib/foretagsuppslag";
 import { hamtaUtkast, utkastSomFormular } from "@/lib/profilutkast";
 import { profilFullstandighet } from "@/lib/profilFullstandighet";
+import { arbetsdagarSedan, granskningForsenad } from "@/lib/arbetsdagar";
 
 export const dynamic = "force-dynamic";
 
@@ -137,6 +138,9 @@ export default async function KontoansokningarPage() {
       epostBekraftad: Boolean(konto?.email_confirmed_at),
       bolagsverket: bolagsverketPer[a.id],
       profilutkast: utkastPer[a.id],
+      // Över löftet om en till två arbetsdagar. Samma gräns som påminnelsemejlet.
+      vantatArbetsdagar: a.created_at ? arbetsdagarSedan(a.created_at) : null,
+      forsenad: a.created_at ? granskningForsenad(a.created_at) : false,
       registretsWebbplats: foreslaget?.link ?? null,
       domanMatchar: domanMatchar(epost, foreslaget?.link ?? a.claimed_website),
     };

@@ -11,6 +11,10 @@
     {
       "path": "/api/cron/branschnyheter",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/granskningspaminnelse",
+      "schedule": "0 7 * * 1-5"
     }
   ]
 }
