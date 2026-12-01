@@ -52,6 +52,7 @@ export default async function PartnersResultPage({ searchParams }) {
     tjanst: filters.service,
     ort: filters.ort,
     antal: MAX_TRAFFAR,
+    rangordna: true,
   });
 
   // Korten hamnar i en klientkomponent, alltså i sidans egen källkod.
