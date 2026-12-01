@@ -110,6 +110,11 @@ export default function KontoansokanKo({ ansokningar, automatiska: initialaAutom
           <p style={{ fontSize: 13, color: "var(--color-muted)", margin: "0 0 14px" }}>
             {a.claimed_org_number} · {a.claimed_address}
             {a.created_at ? ` · ansökt ${new Date(a.created_at).toLocaleDateString("sv-SE")}` : ""}
+            {a.forsenad && (
+              <span className="ansokan-flagga varning" style={{ marginLeft: 8 }}>
+                väntat {a.vantatArbetsdagar} arbetsdagar
+              </span>
+            )}
           </p>
 
           {/* Identiteten först. Ett godkännande ger den här adressen kontrollen
