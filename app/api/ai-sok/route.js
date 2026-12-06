@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rateLimit";
 import { tolka, MAX_TECKEN } from "@/lib/aiSok";
 import { hamtaBolag } from "@/lib/companiesRepo";
+import { tolkaEnkelt } from "@/lib/enkelTolkning";
 
 export const runtime = "nodejs";
 
@@ -11,8 +12,8 @@ const TOMMA_DETALJER = { antal: null, start: "" };
 // AI-sökfältet på startsidan och Rekrytera. Varje anrop kostar ett modellanrop, så taket är
 // dubbelt: få anrop per minut stoppar skript, ett dagstak per IP begränsar
 // kostnaden om någon försöker ändå. Går tolkningen inte att göra (ingen nyckel,
-// fel hos leverantören) svarar routen med tomma värden, och besökaren hamnar på
-// resultatsidan med sin text som vanligt.
+// fel hos leverantören) tolkas texten enkelt i stället, med ort och yrkesområde
+// ur ordlistorna.
 export async function POST(request) {
   const perMinut = await rateLimit(request, "ai-sok-minut", 6, 60);
   if (perMinut) return perMinut;
@@ -30,16 +31,24 @@ export async function POST(request) {
   }
   text = text.trim().slice(0, MAX_TECKEN);
 
+  let tolkat = null;
   try {
-    const tolkat = await tolka(text);
-    if (!tolkat) return NextResponse.json({ ...TOMT, ...TOMMA_DETALJER, tolkad: false });
-    // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
-    const { antal, start, omradeAlt, ...filter } = tolkat;
-    return NextResponse.json({ ...(await vidgaTillTraffar(filter, omradeAlt)), antal, start, tolkad: true });
+    tolkat = await tolka(text);
   } catch (err) {
     console.error("AI-sök: tolkningen misslyckades:", err?.status ?? "", err?.message);
-    return NextResponse.json({ ...TOMT, ...TOMMA_DETALJER, tolkad: false });
   }
+
+  // Utan AI-svar tolkas texten enkelt i stället (lib/enkelTolkning.js), så att
+  // besökaren inte hamnar på hela registret. tolkad: false gör att förfrågan
+  // inte markerar fälten som ifyllda av AI.
+  if (!tolkat) {
+    const enkelt = tolkaEnkelt(text);
+    return NextResponse.json({ ...(await vidgaTillTraffar(enkelt)), ...TOMMA_DETALJER, tolkad: false });
+  }
+
+  // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
+  const { antal, start, omradeAlt, ...filter } = tolkat;
+  return NextResponse.json({ ...(await vidgaTillTraffar(filter, omradeAlt)), antal, start, tolkad: true });
 }
 
 // Tre filter tillsammans kan bli så smalt att nästan inget bolag matchar, och
