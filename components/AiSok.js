@@ -21,12 +21,12 @@ const EXEMPEL = [
 // lage:
 //   "start"       startsidan, stor, till Rekryteras resultatsida
 //   "rekrytera"   Rekrytera, kompakt, till samma resultatsida
-//   "upphandling" Upphandling, kompakt, till upphandlingsformuläret, som fyller
-//                 i det som gick att tolka (components/upphandling/SkapaUpphandling.js)
+//
+// Fältet finns medvetet inte på Upphandling: där väljer köparen yrkesområden,
+// orter och krav i formuläret.
 const PLATSHALLARE = {
   start: "T.ex. två lagerarbetare i Göteborg med truckkort, start i januari",
   rekrytera: "T.ex. två lagerarbetare i Göteborg med truckkort, start i januari",
-  upphandling: "T.ex. bemanning av 40 montörer i Linköping från mars",
 };
 
 export default function AiSok({ lage = "start" }) {
@@ -66,7 +66,7 @@ export default function AiSok({ lage = "start" }) {
     }
 
     const params = new URLSearchParams({ beskrivning: beskrivning.slice(0, MAX_TECKEN) });
-    const mal = lage === "upphandling" ? "/upphandling/skapa" : "/rekrytera/resultat";
+    const mal = "/rekrytera/resultat";
     if (svar.omrade) params.set("omrade", svar.omrade);
     if (svar.tjanst) params.set("tjanst", svar.tjanst);
     if (svar.ort) params.set("ort", svar.ort);
@@ -106,12 +106,10 @@ export default function AiSok({ lage = "start" }) {
         />
         <div className="ai-sok-rad">
           <span className="ai-sok-hint">
-            {lage === "upphandling"
-              ? "Skriv med egna ord, vi fyller i upphandlingen åt er."
-              : "Skriv med egna ord, vi föreslår bolag som matchar."}
+            Skriv med egna ord, vi föreslår bolag som matchar.
           </span>
           <button className="ai-sok-knapp" type="submit" disabled={laddar}>
-            {laddar ? "Letar…" : lage === "upphandling" ? "Kom igång →" : "Visa matchningar →"}
+            {laddar ? "Letar…" : "Visa matchningar →"}
           </button>
         </div>
       </div>

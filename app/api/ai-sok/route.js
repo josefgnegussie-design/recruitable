@@ -2,17 +2,18 @@ import { NextResponse } from "next/server";
 import { rateLimit } from "@/lib/rateLimit";
 import { tolka, MAX_TECKEN } from "@/lib/aiSok";
 import { hamtaBolag } from "@/lib/companiesRepo";
+import { tolkaEnkelt } from "@/lib/enkelTolkning";
 
 export const runtime = "nodejs";
 
 const TOMT = { omrade: "", tjanst: "", ort: "" };
 const TOMMA_DETALJER = { antal: null, start: "" };
 
-// Startsidans AI-sökfält. Varje anrop kostar ett modellanrop, så taket är
+// AI-sökfältet på startsidan och Rekrytera. Varje anrop kostar ett modellanrop, så taket är
 // dubbelt: få anrop per minut stoppar skript, ett dagstak per IP begränsar
 // kostnaden om någon försöker ändå. Går tolkningen inte att göra (ingen nyckel,
-// fel hos leverantören) svarar routen med tomma värden, och besökaren hamnar på
-// resultatsidan med sin text som vanligt.
+// fel hos leverantören) tolkas texten enkelt i stället, med ort och yrkesområde
+// ur ordlistorna.
 export async function POST(request) {
   const perMinut = await rateLimit(request, "ai-sok-minut", 6, 60);
   if (perMinut) return perMinut;
@@ -30,38 +31,60 @@ export async function POST(request) {
   }
   text = text.trim().slice(0, MAX_TECKEN);
 
+  let tolkat = null;
   try {
-    const tolkat = await tolka(text);
-    if (!tolkat) return NextResponse.json({ ...TOMT, ...TOMMA_DETALJER, tolkad: false });
-    // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
-    const { antal, start, ...filter } = tolkat;
-    return NextResponse.json({ ...(await vidgaTillTraffar(filter)), antal, start, tolkad: true });
+    tolkat = await tolka(text);
   } catch (err) {
     console.error("AI-sök: tolkningen misslyckades:", err?.status ?? "", err?.message);
-    return NextResponse.json({ ...TOMT, ...TOMMA_DETALJER, tolkad: false });
   }
+
+  // Utan AI-svar tolkas texten enkelt i stället (lib/enkelTolkning.js), så att
+  // besökaren inte hamnar på hela registret. tolkad: false gör att förfrågan
+  // inte markerar fälten som ifyllda av AI.
+  if (!tolkat) {
+    const enkelt = tolkaEnkelt(text);
+    return NextResponse.json({ ...(await vidgaTillTraffar(enkelt)), ...TOMMA_DETALJER, tolkad: false });
+  }
+
+  // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
+  const { antal, start, omradeAlt, ...filter } = tolkat;
+  return NextResponse.json({ ...(await vidgaTillTraffar(filter, omradeAlt)), antal, start, tolkad: true });
 }
 
-// Tre filter tillsammans kan bli så smalt att inget bolag matchar, och en tom
-// resultatsida är ett sämre svar än en lite bredare. Släpp därför filtren ett i
-// taget, det minst avgörande först (tjänst, sedan ort), tills något bolag
-// matchar. Yrkesområdet släpps sist.
-async function vidgaTillTraffar(filter) {
+// Tre filter tillsammans kan bli så smalt att nästan inget bolag matchar, och
+// en tom eller nästan tom resultatsida är ett sämre svar än en lite bredare.
+// Släpp därför filtren ett i taget, det minst avgörande först, tills minst
+// MIN_TRAFFAR bolag matchar: först tjänsten, sedan byts yrkesområdet mot det
+// närliggande som tolkningen föreslagit (undersköterska: omsorg eller vård),
+// sedan orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
+// någon träff alls, och ger inget steg en enda träff blir sökningen helt bred.
+const MIN_TRAFFAR = 3;
+
+async function vidgaTillTraffar(filter, omradeAlt = "") {
   const steg = [
     filter,
     { ...filter, tjanst: "" },
+    ...(omradeAlt ? [{ ...filter, omrade: omradeAlt, tjanst: "" }] : []),
     { ...filter, tjanst: "", ort: "" },
-    TOMT,
+    // Har knappt något bolag i registret området alls (El: två bolag i hela
+    // landet) är orten mer värd än området: visa bolagen på orten.
+    { ...filter, tjanst: "", omrade: "" },
   ];
+  let forstaMedTraff = null;
+  const provade = new Set();
   for (const f of steg) {
-    if (!f.omrade && !f.tjanst && !f.ort) return TOMT;
+    if (!f.omrade && !f.tjanst && !f.ort) break;
+    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}`;
+    if (provade.has(nyckel)) continue;
+    provade.add(nyckel);
     try {
       const { totalt } = await hamtaBolag({ ...f, antal: 1 });
-      if (totalt > 0) return f;
+      if (totalt >= MIN_TRAFFAR) return f;
+      if (totalt > 0) forstaMedTraff ??= f;
     } catch (err) {
       console.error("AI-sök: kunde inte räkna träffar:", err?.message);
       return f;
     }
   }
-  return TOMT;
+  return forstaMedTraff ?? TOMT;
 }
