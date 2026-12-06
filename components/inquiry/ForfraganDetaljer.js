@@ -2,6 +2,7 @@
 
 import { YRKESOMRADEN, TJANSTER } from "@/lib/taxonomy";
 import { MAX_ANTAL } from "@/lib/forfraganDetaljer";
+import TjanstInfo from "@/components/TjanstInfo";
 
 const AI = <span className="ff-ai" title="Ifyllt från din sökning">AI</span>;
 
@@ -12,9 +13,9 @@ const AI = <span className="ff-ai" title="Ifyllt från din sökning">AI</span>;
 export default function ForfraganDetaljer({ behov, aiFalt, andra, starter, orter }) {
   const ai = (falt) => aiFalt.has(falt);
   const klass = (falt, hel) => `field${hel ? " hel" : ""}${ai(falt) ? " ai-fylld" : ""}`;
-  const etikett = (id, text, falt) => (
-    <label htmlFor={id}>
-      {text} {ai(falt) && AI}
+  const etikett = (id, text, falt, info) => (
+    <label htmlFor={id} className={info ? "med-info" : undefined}>
+      {text} {info} {ai(falt) && AI}
     </label>
   );
 
@@ -44,7 +45,7 @@ export default function ForfraganDetaljer({ behov, aiFalt, andra, starter, orter
           </select>
         </div>
         <div className={klass("service")}>
-          {etikett("ff-tjanst", "Tjänst", "service")}
+          {etikett("ff-tjanst", "Tjänst", "service", <TjanstInfo />)}
           <select id="ff-tjanst" value={behov.service} onChange={(e) => andra("service", e.target.value)}>
             <option value="">Välj tjänst</option>
             {TJANSTER.map((t) => <option key={t} value={t}>{t}</option>)}
