@@ -15,6 +15,7 @@ function skalText(r, ort) {
   // Orten utskriven: kortet visar bolagets säte, och "STOCKHOLM" med bara
   // "Kontor på orten" under såg ut som ett bolag i fel stad.
   if (r.paOrten === "kontor") rader.push(ort ? `Kontor i ${ort}` : "Kontor på orten");
+  if (r.paOrten === "nara") rader.push(`${r.naraOrt}, ${r.avstandKm} km från ${ort}`);
   if (r.egenUppgift) rader.push("Anger själv inriktningen");
   if (r.svarar) rader.push("Svarar via Recruitable");
   return rader;

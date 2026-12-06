@@ -3,6 +3,8 @@ import { rateLimit } from "@/lib/rateLimit";
 import { tolka, MAX_TECKEN } from "@/lib/aiSok";
 import { hamtaBolag } from "@/lib/companiesRepo";
 import { tolkaEnkelt } from "@/lib/enkelTolkning";
+import { sparaSokning } from "@/lib/aiSokLogg";
+import { NARRADIER } from "@/lib/narOmrade";
 
 export const runtime = "nodejs";
 
@@ -43,12 +45,16 @@ export async function POST(request) {
   // inte markerar fälten som ifyllda av AI.
   if (!tolkat) {
     const enkelt = tolkaEnkelt(text);
-    return NextResponse.json({ ...(await vidgaTillTraffar(enkelt)), ...TOMMA_DETALJER, tolkad: false });
+    const { filter, totalt } = await vidgaTillTraffar(enkelt);
+    const sokId = await sparaSokning({ text, ai: false, filter, tolkat: enkelt, traffar: totalt });
+    return NextResponse.json({ ...filter, ...TOMMA_DETALJER, tolkad: false, sokId });
   }
 
   // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
-  const { antal, start, omradeAlt, ...filter } = tolkat;
-  return NextResponse.json({ ...(await vidgaTillTraffar(filter, omradeAlt)), antal, start, tolkad: true });
+  const { antal, start, omradeAlt, ...forsta } = tolkat;
+  const { filter, totalt } = await vidgaTillTraffar(forsta, omradeAlt);
+  const sokId = await sparaSokning({ text, ai: true, filter, detaljer: { antal, start }, tolkat, traffar: totalt });
+  return NextResponse.json({ ...filter, antal, start, tolkad: true, sokId });
 }
 
 // Tre filter tillsammans kan bli så smalt att nästan inget bolag matchar, och
@@ -56,7 +62,8 @@ export async function POST(request) {
 // Släpp därför filtren ett i taget, det minst avgörande först, tills minst
 // MIN_TRAFFAR bolag matchar: först tjänsten, sedan byts yrkesområdet mot det
 // närliggande som tolkningen föreslagit (undersköterska: omsorg eller vård),
-// sedan orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
+// sedan vidgas orten till närområdet, 25, 50 och 100 km (Partille: Göteborg,
+// Mölndal, Lerum), sedan släpps orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
 // någon träff alls, och ger inget steg en enda träff blir sökningen helt bred.
 const MIN_TRAFFAR = 3;
 
@@ -65,26 +72,33 @@ async function vidgaTillTraffar(filter, omradeAlt = "") {
     filter,
     { ...filter, tjanst: "" },
     ...(omradeAlt ? [{ ...filter, omrade: omradeAlt, tjanst: "" }] : []),
+    // Hellre grannkommunerna än hela landet: utan det gav en sökning i
+    // Partille bolag i Stockholm överst.
+    ...(filter.ort ? NARRADIER.map((radie) => ({ ...filter, tjanst: "", radie })) : []),
     { ...filter, tjanst: "", ort: "" },
     // Har knappt något bolag i registret området alls (El: två bolag i hela
     // landet) är orten mer värd än området: visa bolagen på orten.
     { ...filter, tjanst: "", omrade: "" },
   ];
   let forstaMedTraff = null;
+  let forstaTotalt = null;
   const provade = new Set();
   for (const f of steg) {
     if (!f.omrade && !f.tjanst && !f.ort) break;
-    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}`;
+    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}|${f.radie || 0}`;
     if (provade.has(nyckel)) continue;
     provade.add(nyckel);
     try {
       const { totalt } = await hamtaBolag({ ...f, antal: 1 });
-      if (totalt >= MIN_TRAFFAR) return f;
-      if (totalt > 0) forstaMedTraff ??= f;
+      if (totalt >= MIN_TRAFFAR) return { filter: f, totalt };
+      if (totalt > 0 && !forstaMedTraff) {
+        forstaMedTraff = f;
+        forstaTotalt = totalt;
+      }
     } catch (err) {
       console.error("AI-sök: kunde inte räkna träffar:", err?.message);
-      return f;
+      return { filter: f, totalt: null };
     }
   }
-  return forstaMedTraff ?? TOMT;
+  return forstaMedTraff ? { filter: forstaMedTraff, totalt: forstaTotalt } : { filter: TOMT, totalt: null };
 }

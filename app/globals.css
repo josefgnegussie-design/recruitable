@@ -1877,5 +1877,23 @@ a.oversikt-del:hover{border-color:var(--color-primary);}
 
 /* Rangordningen i förfrågningsguiden: förklaringen ovanför listan och skälen på korten. */
 .sorteringsnot{font-size:13.5px;color:var(--color-body);max-width:62ch;margin:0;}
+.naromrade-not{font-size:14px;color:var(--color-ink);max-width:62ch;margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--color-accent, currentColor);background:var(--color-surface-2, rgba(0,0,0,.03));border-radius:4px;}
 .card-skal{margin:0 0 10px;}
 .card-skal .tag.tag-svarar{background:var(--color-primary);border-color:var(--color-primary);color:#fff;}
+
+/* Tolkningen från AI-sökfältet överst i träfflistan (components/inquiry/Tolkningsrad.js). */
+.tolkningsrad{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:14px 0 10px;font-size:13.5px;color:var(--color-muted);}
+.tolkningsrad-rubrik{margin-right:2px;}
+.tolkningsdel{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 11px;border-radius:999px;border:1px solid var(--color-hairline);background:var(--color-surface-soft);color:var(--color-ink);font-weight:500;}
+.tolkningsdel button{border:0;background:none;padding:0 6px;font:inherit;font-size:15px;line-height:1;color:var(--color-muted);cursor:pointer;border-radius:999px;}
+.tolkningsdel button:hover{color:var(--color-ink);background:var(--color-hairline);}
+.tolkningsrad-tom{color:var(--color-ink);}
+.tolkningsrad-andra{color:var(--color-ink);font-weight:600;}
+.tolkningsrad-betyg{display:inline-flex;align-items:center;gap:4px;margin-left:auto;}
+.tolkningsrad-betyg button{border:1px solid var(--color-hairline);background:var(--color-surface-card);border-radius:999px;padding:2px 8px;cursor:pointer;font-size:14px;}
+.tolkningsrad-betyg button:hover{border-color:var(--color-ink);}
+@media (max-width:640px){.tolkningsrad-betyg{margin-left:0;width:100%;}}
+.ai-logg{list-style:none;margin:0;padding:0;display:grid;gap:10px;font-size:13.5px;}
+.ai-logg li{display:grid;gap:2px;padding-bottom:10px;border-bottom:1px solid var(--color-hairline-soft);}
+.ai-logg-text{color:var(--color-ink);}
+.ai-logg-tolkning{color:var(--color-muted);font-size:12.5px;}
