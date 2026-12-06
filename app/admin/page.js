@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPlatformAdmin } from "@/lib/platformAdmin";
-import { andel, forandring, hamtaStatistik, PERIODER, tolkaPeriod } from "@/lib/statistik";
+import { andel, forandring, hamtaStatistik, migrationSaknas, PERIODER, tolkaPeriod } from "@/lib/statistik";
 import {
   Dagsdiagram,
   Manadsdiagram,
@@ -93,6 +93,7 @@ export default async function AdminOversikt({ searchParams }) {
     premiumbolag,
     overtagna,
     konton,
+    aiSok,
   ] = await Promise.all([
     hamtaStatistik("statistik_trafik", { p_fran: period.fran, p_till: period.till }),
     hamtaStatistik("statistik_trafik", { p_fran: period.foregaende.fran, p_till: period.foregaende.till }),
@@ -121,6 +122,15 @@ export default async function AdminOversikt({ searchParams }) {
     admin.from("companies").select("id", { count: "exact", head: true }).eq("is_premium", true),
     admin.from("companies").select("id", { count: "exact", head: true }).eq("claimed", true),
     admin.from("company_admins").select("id", { count: "exact", head: true }).eq("verified", true),
+    // AI-sökfältet. Hämtas rad för rad och räknas här: det är några hundra
+    // rader i månaden, och listan med de senaste behöver ändå texterna.
+    admin
+      .from("ai_sokningar")
+      .select("skapad, text, ai, omrade, tjanst, ort, traffar, andrad, betyg, forfragan_skickad")
+      .gte("skapad", period.fran)
+      .lt("skapad", period.till)
+      .order("skapad", { ascending: false })
+      .limit(5000),
   ]);
 
   const saknasStatistik = trafik.saknasMigration || forfragningar.saknasMigration;
@@ -153,6 +163,12 @@ export default async function AdminOversikt({ searchParams }) {
   );
 
   const antalSokningar = sokningar.count || 0;
+
+  const aiRader = aiSok.data || [];
+  const aiSaknas = migrationSaknas(aiSok.error);
+  const aiAntal = aiRader.length;
+  const aiBetyg = aiRader.filter((r) => r.betyg);
+  const aiUpp = aiBetyg.filter((r) => r.betyg > 0).length;
 
   return (
     <div className="admin-sida">
@@ -236,6 +252,61 @@ export default async function AdminOversikt({ searchParams }) {
             ))}
           </div>
         </div>
+      </section>
+
+      {/* ---------- AI-sökfältet ---------- */}
+      <section className="admin-block">
+        <h2 className="admin-h2">AI-sökfältet</h2>
+        {aiSaknas ? (
+          <MigrationSaknas fil="supabase/migration_ai_sokningar.sql" />
+        ) : (
+          <>
+            <Nyckeltal
+              poster={[
+                { etikett: "AI-sökningar", varde: tal(aiAntal) },
+                {
+                  etikett: "Ledde till förfrågan",
+                  varde: aiAntal ? `${andel(aiRader.filter((r) => r.forfragan_skickad).length, aiAntal)}` : "—",
+                  suffix: aiAntal ? " %" : undefined,
+                  hjalp: "Andel av sökningarna där en förfrågan skickades.",
+                },
+                {
+                  etikett: "Tolkningen ändrades",
+                  varde: aiAntal ? `${andel(aiRader.filter((r) => r.andrad).length, aiAntal)}` : "—",
+                  suffix: aiAntal ? " %" : undefined,
+                  hjalp: "Besökaren tog bort en del eller ändrade filtret.",
+                },
+                {
+                  etikett: "Tumme upp",
+                  varde: aiBetyg.length ? `${andel(aiUpp, aiBetyg.length)}` : "—",
+                  suffix: aiBetyg.length ? " %" : undefined,
+                  hjalp: `${tal(aiBetyg.length)} har svarat. ${tal(aiRader.filter((r) => !r.ai).length)} sökningar tolkades utan AI.`,
+                },
+              ]}
+            />
+            <div className="admin-panel">
+              <h3 className="admin-h3">Senaste sökningarna</h3>
+              {aiRader.length ? (
+                <ol className="ai-logg">
+                  {aiRader.slice(0, 25).map((r, i) => (
+                    <li key={`${r.skapad}-${i}`}>
+                      <span className="ai-logg-text">{r.text}</span>
+                      <span className="ai-logg-tolkning">
+                        {[r.omrade, r.ort, r.tjanst].filter(Boolean).join(" · ") || "inga filter"}
+                        {r.ai ? "" : " (utan AI)"} · {r.traffar ?? "?"} bolag
+                        {r.betyg > 0 ? " · 👍" : r.betyg < 0 ? " · 👎" : ""}
+                        {r.andrad ? " · ändrad" : ""}
+                        {r.forfragan_skickad ? " · förfrågan skickad" : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="tomt">Inga AI-sökningar i perioden.</p>
+              )}
+            </div>
+          </>
+        )}
       </section>
 
       {/* ---------- Förfrågningar ---------- */}

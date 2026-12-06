@@ -3,6 +3,7 @@ import InquiryWizard from "@/components/inquiry/InquiryWizard";
 import { hamtaBolag, hamtaBolagMedId, hamtaBolagMedSlug } from "@/lib/companiesRepo";
 import { publikaBolag } from "@/lib/publikBolag";
 import { arId } from "@/lib/slug";
+import { arSokId } from "@/lib/sokId";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,7 @@ export default async function PartnersResultPage({ searchParams }) {
     antal: tolkaAntal(params.antal),
     start: giltigStart(params.start) ? params.start : "",
     ai: params.ai === "1",
+    sok: arSokId(params.sok) ? params.sok : "",
   };
 
   const { bolag, totalt } = await hamtaBolag({
@@ -56,5 +58,9 @@ export default async function PartnersResultPage({ searchParams }) {
   });
 
   // Korten hamnar i en klientkomponent, alltså i sidans egen källkod.
-  return <InquiryWizard filters={filters} results={publikaBolag(bolag)} totalt={totalt} />;
+  // Nyckeln gör att guiden börjar om när filtret ändras på samma sida, till
+  // exempel när en del av AI-tolkningen tas bort, så att förfrågans fält följer
+  // med det nya filtret.
+  const nyckel = [filters.omrade, filters.service, filters.ort].join("|");
+  return <InquiryWizard key={nyckel} filters={filters} results={publikaBolag(bolag)} totalt={totalt} />;
 }

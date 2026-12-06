@@ -3,6 +3,7 @@ import { rateLimit } from "@/lib/rateLimit";
 import { tolka, MAX_TECKEN } from "@/lib/aiSok";
 import { hamtaBolag } from "@/lib/companiesRepo";
 import { tolkaEnkelt } from "@/lib/enkelTolkning";
+import { sparaSokning } from "@/lib/aiSokLogg";
 
 export const runtime = "nodejs";
 
@@ -43,12 +44,16 @@ export async function POST(request) {
   // inte markerar fälten som ifyllda av AI.
   if (!tolkat) {
     const enkelt = tolkaEnkelt(text);
-    return NextResponse.json({ ...(await vidgaTillTraffar(enkelt)), ...TOMMA_DETALJER, tolkad: false });
+    const { filter, totalt } = await vidgaTillTraffar(enkelt);
+    const sokId = await sparaSokning({ text, ai: false, filter, tolkat: enkelt, traffar: totalt });
+    return NextResponse.json({ ...filter, ...TOMMA_DETALJER, tolkad: false, sokId });
   }
 
   // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
-  const { antal, start, omradeAlt, ...filter } = tolkat;
-  return NextResponse.json({ ...(await vidgaTillTraffar(filter, omradeAlt)), antal, start, tolkad: true });
+  const { antal, start, omradeAlt, ...forsta } = tolkat;
+  const { filter, totalt } = await vidgaTillTraffar(forsta, omradeAlt);
+  const sokId = await sparaSokning({ text, ai: true, filter, detaljer: { antal, start }, tolkat, traffar: totalt });
+  return NextResponse.json({ ...filter, antal, start, tolkad: true, sokId });
 }
 
 // Tre filter tillsammans kan bli så smalt att nästan inget bolag matchar, och
@@ -71,6 +76,7 @@ async function vidgaTillTraffar(filter, omradeAlt = "") {
     { ...filter, tjanst: "", omrade: "" },
   ];
   let forstaMedTraff = null;
+  let forstaTotalt = null;
   const provade = new Set();
   for (const f of steg) {
     if (!f.omrade && !f.tjanst && !f.ort) break;
@@ -79,12 +85,15 @@ async function vidgaTillTraffar(filter, omradeAlt = "") {
     provade.add(nyckel);
     try {
       const { totalt } = await hamtaBolag({ ...f, antal: 1 });
-      if (totalt >= MIN_TRAFFAR) return f;
-      if (totalt > 0) forstaMedTraff ??= f;
+      if (totalt >= MIN_TRAFFAR) return { filter: f, totalt };
+      if (totalt > 0 && !forstaMedTraff) {
+        forstaMedTraff = f;
+        forstaTotalt = totalt;
+      }
     } catch (err) {
       console.error("AI-sök: kunde inte räkna träffar:", err?.message);
-      return f;
+      return { filter: f, totalt: null };
     }
   }
-  return forstaMedTraff ?? TOMT;
+  return forstaMedTraff ? { filter: forstaMedTraff, totalt: forstaTotalt } : { filter: TOMT, totalt: null };
 }

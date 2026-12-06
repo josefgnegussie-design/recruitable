@@ -11,6 +11,8 @@ import SkrappostPaminnelse from "@/components/SkrappostPaminnelse";
 import { arGratisadress } from "@/lib/gratisadresser";
 import { MAX_ANTAL, startAlternativ, tolkaAntal } from "@/lib/forfraganDetaljer";
 import ForfraganDetaljer from "./ForfraganDetaljer";
+import Tolkningsrad from "./Tolkningsrad";
+import { skickaSokHandelse } from "@/lib/sokId";
 
 function domainOf(url) {
   try {
@@ -409,6 +411,7 @@ export default function InquiryWizard({ filters, results, totalt }) {
     setShowConfirm(false);
     // Förfrågan är skickad — utkastet ska inte ligga kvar till nästa gång.
     clearDraft();
+    skickaSokHandelse(filters.sok, "skickad");
     setSent(true);
   }
 
@@ -452,6 +455,14 @@ export default function InquiryWizard({ filters, results, totalt }) {
                     : "Bocka ur de ni inte vill skicka förfrågan till."}
                   {totalt > results.length && " Snäva in filtret om ni vill se fler."}
                 </p>
+              )}
+              {!filters.bolag && (filters.ai || filters.sok) && (
+                <Tolkningsrad
+                  filters={filters}
+                  behov={behov}
+                  onRensaDetalj={(falt) => andraBehov(falt, "")}
+                  andraHref={filterHref(filters)}
+                />
               )}
               {!filters.bolag && results.length > 1 && (
                 <p className="sorteringsnot">

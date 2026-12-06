@@ -75,6 +75,9 @@ export default function AiSok({ lage = "start" }) {
     // Talar om för förfrågan att värdena kommer från AI:n, så att de markeras
     // som förifyllda tills köparen ändrar dem.
     if (svar.tolkad) params.set("ai", "1");
+    // Kopplar resultatsidans tumme, ändringar och en skickad förfrågan till
+    // den loggade sökningen (lib/aiSokLogg.js).
+    if (svar.sokId) params.set("sok", svar.sokId);
 
     const etiketter = [svar.omrade, svar.ort, svar.tjanst, ...detaljEtiketter(svar)].filter(Boolean);
     const url = `${mal}?${params.toString()}`;
