@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 const TOMT = { omrade: "", tjanst: "", ort: "" };
 const TOMMA_DETALJER = { antal: null, start: "" };
 
-// Startsidans AI-sökfält. Varje anrop kostar ett modellanrop, så taket är
+// AI-sökfältet på startsidan och Rekrytera. Varje anrop kostar ett modellanrop, så taket är
 // dubbelt: få anrop per minut stoppar skript, ett dagstak per IP begränsar
 // kostnaden om någon försöker ändå. Går tolkningen inte att göra (ingen nyckel,
 // fel hos leverantören) svarar routen med tomma värden, och besökaren hamnar på
@@ -34,34 +34,45 @@ export async function POST(request) {
     const tolkat = await tolka(text);
     if (!tolkat) return NextResponse.json({ ...TOMT, ...TOMMA_DETALJER, tolkad: false });
     // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
-    const { antal, start, ...filter } = tolkat;
-    return NextResponse.json({ ...(await vidgaTillTraffar(filter)), antal, start, tolkad: true });
+    const { antal, start, omradeAlt, ...filter } = tolkat;
+    return NextResponse.json({ ...(await vidgaTillTraffar(filter, omradeAlt)), antal, start, tolkad: true });
   } catch (err) {
     console.error("AI-sök: tolkningen misslyckades:", err?.status ?? "", err?.message);
     return NextResponse.json({ ...TOMT, ...TOMMA_DETALJER, tolkad: false });
   }
 }
 
-// Tre filter tillsammans kan bli så smalt att inget bolag matchar, och en tom
-// resultatsida är ett sämre svar än en lite bredare. Släpp därför filtren ett i
-// taget, det minst avgörande först (tjänst, sedan ort), tills något bolag
-// matchar. Yrkesområdet släpps sist.
-async function vidgaTillTraffar(filter) {
+// Tre filter tillsammans kan bli så smalt att nästan inget bolag matchar, och
+// en tom eller nästan tom resultatsida är ett sämre svar än en lite bredare.
+// Släpp därför filtren ett i taget, det minst avgörande först, tills minst
+// MIN_TRAFFAR bolag matchar: först tjänsten, sedan byts yrkesområdet mot det
+// närliggande som tolkningen föreslagit (undersköterska: omsorg eller vård),
+// sist släpps orten. Når inget steg dit används det smalaste steget som gav
+// någon träff alls, och ger inget steg en enda träff blir sökningen helt bred.
+const MIN_TRAFFAR = 3;
+
+async function vidgaTillTraffar(filter, omradeAlt = "") {
   const steg = [
     filter,
     { ...filter, tjanst: "" },
+    ...(omradeAlt ? [{ ...filter, omrade: omradeAlt, tjanst: "" }] : []),
     { ...filter, tjanst: "", ort: "" },
-    TOMT,
   ];
+  let forstaMedTraff = null;
+  const provade = new Set();
   for (const f of steg) {
-    if (!f.omrade && !f.tjanst && !f.ort) return TOMT;
+    if (!f.omrade && !f.tjanst && !f.ort) break;
+    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}`;
+    if (provade.has(nyckel)) continue;
+    provade.add(nyckel);
     try {
       const { totalt } = await hamtaBolag({ ...f, antal: 1 });
-      if (totalt > 0) return f;
+      if (totalt >= MIN_TRAFFAR) return f;
+      if (totalt > 0) forstaMedTraff ??= f;
     } catch (err) {
       console.error("AI-sök: kunde inte räkna träffar:", err?.message);
       return f;
     }
   }
-  return TOMT;
+  return forstaMedTraff ?? TOMT;
 }
