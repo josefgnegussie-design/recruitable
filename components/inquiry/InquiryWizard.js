@@ -483,7 +483,7 @@ export default function InquiryWizard({ filters, results, totalt }) {
             ) : (
               <div className="grid">
                 {results.map((c) => (
-                  <SelectableCompanyCard company={c} key={c.id} selected={selected.has(c.id)} onToggle={toggleCompany} />
+                  <SelectableCompanyCard company={c} key={c.id} selected={selected.has(c.id)} onToggle={toggleCompany} ort={filters.ort} />
                 ))}
               </div>
             )}

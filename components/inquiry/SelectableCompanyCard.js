@@ -8,17 +8,19 @@ import Bildspel from "@/components/Bildspel";
 // Varför bolaget står där det står i listan, i samma ordning som sorteringen
 // (lib/rangordning.js). Auktorisation, kollektivavtal och beskrivning syns redan
 // på kortet och upprepas inte här.
-function skalText(r) {
+function skalText(r, ort) {
   if (!r) return [];
   const rader = [];
   if (r.paOrten === "huvudort") rader.push("Säte på orten");
-  if (r.paOrten === "kontor") rader.push("Kontor på orten");
+  // Orten utskriven: kortet visar bolagets säte, och "STOCKHOLM" med bara
+  // "Kontor på orten" under såg ut som ett bolag i fel stad.
+  if (r.paOrten === "kontor") rader.push(ort ? `Kontor i ${ort}` : "Kontor på orten");
   if (r.egenUppgift) rader.push("Anger själv inriktningen");
   if (r.svarar) rader.push("Svarar via Recruitable");
   return rader;
 }
 
-export default function SelectableCompanyCard({ company: c, selected, onToggle }) {
+export default function SelectableCompanyCard({ company: c, selected, onToggle, ort = "" }) {
   return (
     <div className={`card selectable${selected ? "" : " excluded"}`} onClick={() => onToggle(c.id)}>
       <div className="card-top">
@@ -37,9 +39,9 @@ export default function SelectableCompanyCard({ company: c, selected, onToggle }
           </label>
         </div>
       </div>
-      {skalText(c.rangordning).length > 0 && (
+      {skalText(c.rangordning, ort).length > 0 && (
         <div className="tag-row card-skal">
-          {skalText(c.rangordning).map((t) => (
+          {skalText(c.rangordning, ort).map((t) => (
             <span className={`tag${t === "Svarar via Recruitable" ? " tag-svarar" : ""}`} key={t}>
               {t}
             </span>
