@@ -88,6 +88,20 @@ const FORVALDA = 10;
 // bredare än den behöver vara. "Välj alla" går fortfarande.
 const VARNA_OVER = 15;
 
+// Förklaringen ovanför listan. Nämner bara de steg i sorteringen
+// (lib/rangordning.js) som köparens sökning faktiskt gör skillnad på: utan ort
+// finns inget "på orten", och utan yrkesområde eller tjänst ingen egen uppgift
+// att jämföra med.
+function sorteringsText(filters) {
+  const forst = [];
+  if (filters.ort) forst.push("bolag med säte på orten");
+  if (filters.omrade || filters.service) forst.push("bolag som själva angett den inriktning ni söker");
+  const inledning = forst.length
+    ? `Först visas ${forst.join(", sedan ")}. Vid lika träff kommer`
+    : "Först visas";
+  return `${inledning} bolag som svarar via Recruitable, sedan bolag med auktorisation, kollektivavtal eller komplett profil. Ingen kan betala för sin placering.`;
+}
+
 function forval(results) {
   return new Set(results.slice(0, FORVALDA).map((c) => c.id));
 }
@@ -421,7 +435,7 @@ export default function InquiryWizard({ filters, results, totalt }) {
         <>
           <section className="hero">
             <div>
-              <div className="eyebrow">Steg 1 av 3 · Rangordnade efter relevans</div>
+              <div className="eyebrow">Steg 1 av 3 · Bäst passande först</div>
               <h1 className="hero-title">Välj de bolag <em>ni vill kontakta</em></h1>
               {filters.bolag ? (
                 <p className="hero-sub">
@@ -434,9 +448,14 @@ export default function InquiryWizard({ filters, results, totalt }) {
                   {totalt > results.length ? ` av ${totalt}` : ""} bolag för{" "}
                   {filters.omrade || "alla yrkesområden"} · {filters.ort || "alla orter"}.{" "}
                   {results.length > FORVALDA
-                    ? `De ${FORVALDA} mest relevanta är förvalda. Lägg till eller bocka ur efter behov.`
+                    ? `De ${FORVALDA} som passar bäst är förvalda. Lägg till eller bocka ur efter behov.`
                     : "Bocka ur de ni inte vill skicka förfrågan till."}
                   {totalt > results.length && " Snäva in filtret om ni vill se fler."}
+                </p>
+              )}
+              {!filters.bolag && results.length > 1 && (
+                <p className="sorteringsnot">
+                  {sorteringsText(filters)} <Link href="/om-oss#rangordning">Så sorterar vi</Link>
                 </p>
               )}
             </div>
