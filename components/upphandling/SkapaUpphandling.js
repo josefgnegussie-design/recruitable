@@ -5,6 +5,7 @@ import Link from "next/link";
 import { allRegionCities } from "@/lib/helpers";
 import { SNARAST } from "@/lib/forfraganDetaljer";
 import { TJANSTER, YRKESOMRADEN } from "@/lib/taxonomy";
+import TjanstInfo from "@/components/TjanstInfo";
 import { idag, MAX_KOMPETENSER, MAX_OMRADEN, MAX_ORTER } from "@/lib/upphandling";
 import { forvaldaBolag, KRAV_VAL, MAX_BESKRIVNING } from "@/lib/upphandlingInbjudan";
 import { arGratisadress } from "@/lib/gratisadresser";
@@ -293,7 +294,10 @@ export default function SkapaUpphandling() {
             <section className="auth-panel">
               <h2 className="upp-rubrik-liten">1. Vad behöver ni?</h2>
               <div className="field">
-                <label htmlFor="upp-tjanst">Tjänst</label>
+                <label htmlFor="upp-tjanst" className="med-info">
+                  Tjänst
+                  <TjanstInfo />
+                </label>
                 <select id="upp-tjanst" value={d.tjanst} onChange={(e) => patch({ tjanst: e.target.value })} required>
                   <option value="">Välj tjänst</option>
                   {TJANSTER.map((t) => (

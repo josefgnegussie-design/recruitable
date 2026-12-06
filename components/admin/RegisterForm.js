@@ -13,6 +13,7 @@ import MultiSelectField from "@/components/MultiSelectField";
 import PasswordField from "@/components/PasswordField";
 import ForetagsSok from "@/components/admin/ForetagsSok";
 import SkrappostPaminnelse from "@/components/SkrappostPaminnelse";
+import TjanstInfo from "@/components/TjanstInfo";
 
 const EMPTY_FORM = {
   steg: "bolag",
@@ -400,7 +401,10 @@ export default function RegisterForm({ forifyllt = null, inloggadEpost = null })
           </div>
         </div>
         <div className="field">
-          <label htmlFor="reg-add-service">Tjänster</label>
+          <label htmlFor="reg-add-service" className="med-info">
+            Tjänster
+            <TjanstInfo malgrupp="bolag" />
+          </label>
           <MultiSelectField
             id="reg-add-service"
             options={TJANSTER}

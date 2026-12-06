@@ -3,7 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TJANSTBESKRIVNINGAR, TJANSTER } from "@/lib/taxonomy";
 
-// Frågetecknet bredvid tjänstefiltret.
+// Frågetecknet bredvid tjänstefältet: i kvickfiltret, förfrågan, upphandlingen
+// och bolagens registrering och profil. Texterna kommer från TJANSTBESKRIVNINGAR
+// i taxonomin, så att en tjänst förklaras likadant överallt.
 //
 // Öppnas vid hovring, men inte BARA vid hovring: en mobil har ingen hovring och
 // ett tangentbord har ingen mus. Knappen svarar därför på hovring, fokus och
@@ -36,7 +38,7 @@ export default function TjanstInfo({ malgrupp = "kund" }) {
   const wrapRef = useRef(null);
   const rutaRef = useRef(null);
 
-  // Rutan är hög — fem tjänster med två meningar var — och frågetecknet sitter
+  // Rutan är hög — sex tjänster med två meningar var — och frågetecknet sitter
   // mitt på sidan. Hänger den rakt nedåt hamnar nederdelen under vikkanten, och
   // att skrolla dit tar musen ur rutan så att den stängs. Den läggs därför åt
   // det håll det finns mest plats, med en maxhöjd av just den platsen: syns den
@@ -69,9 +71,14 @@ export default function TjanstInfo({ malgrupp = "kund" }) {
           ? banner.getBoundingClientRect().height
           : 0;
 
+      // Menyn ligger över allt annat (z-index). Står sidan överst i fönstret
+      // lades rutan uppåt in under den, med ingressen och första tjänsten dolda.
+      const meny = document.querySelector("header.site");
+      const tak = meny ? Math.max(0, meny.getBoundingClientRect().bottom) : 0;
+
       const knapp = wrapRef.current.getBoundingClientRect();
       const under = window.innerHeight - skymt - knapp.bottom - 16;
-      const over = knapp.top - 16;
+      const over = knapp.top - tak - 16;
       const uppat = over > under;
 
       ruta.classList.toggle("uppat", uppat);
@@ -110,6 +117,10 @@ export default function TjanstInfo({ malgrupp = "kund" }) {
       ref={wrapRef}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}
+      // Frågetecknet sitter i fältets <label>, och ett klick på en etikett
+      // skickas vidare till fältet: på mobilen öppnades rullistan ovanpå
+      // förklaringen. Klick på knappen eller i rutan stannar här.
+      onClick={(e) => e.preventDefault()}
     >
       <button
         type="button"
