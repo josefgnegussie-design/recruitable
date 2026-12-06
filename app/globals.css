@@ -1897,3 +1897,13 @@ a.oversikt-del:hover{border-color:var(--color-primary);}
 .ai-logg li{display:grid;gap:2px;padding-bottom:10px;border-bottom:1px solid var(--color-hairline-soft);}
 .ai-logg-text{color:var(--color-ink);}
 .ai-logg-tolkning{color:var(--color-muted);font-size:12.5px;}
+.ai-sok-foljd{margin-top:12px;padding:12px 14px;border:1px solid var(--color-hairline);border-radius:12px;background:var(--color-surface-soft);}
+.ai-sok-foljd-fraga{margin:0 0 8px;font-weight:600;font-size:14.5px;color:var(--color-ink);}
+.ai-sok-foljd .ai-sok-fel{margin:-4px 0 8px;}
+.ai-sok-foljd-val{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
+.ai-sok-foljd-val button{border:1px solid var(--color-hairline);background:var(--color-surface-card);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;color:var(--color-ink);cursor:pointer;}
+.ai-sok-foljd-val button:hover:not(:disabled){border-color:var(--color-accent);}
+.ai-sok-foljd-val button:disabled{opacity:.6;cursor:progress;}
+.ai-sok-foljd-val button.hoppa{border-style:dashed;color:var(--color-muted);}
+.ai-sok-foljd-egen{display:inline-flex;gap:4px;align-items:center;}
+.ai-sok-foljd-egen input{width:130px;border:1px solid var(--color-hairline);border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;background:var(--color-surface-card);}
