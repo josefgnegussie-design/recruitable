@@ -47,7 +47,7 @@ export async function POST(request) {
 // Släpp därför filtren ett i taget, det minst avgörande först, tills minst
 // MIN_TRAFFAR bolag matchar: först tjänsten, sedan byts yrkesområdet mot det
 // närliggande som tolkningen föreslagit (undersköterska: omsorg eller vård),
-// sist släpps orten. Når inget steg dit används det smalaste steget som gav
+// sedan orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
 // någon träff alls, och ger inget steg en enda träff blir sökningen helt bred.
 const MIN_TRAFFAR = 3;
 
@@ -57,6 +57,9 @@ async function vidgaTillTraffar(filter, omradeAlt = "") {
     { ...filter, tjanst: "" },
     ...(omradeAlt ? [{ ...filter, omrade: omradeAlt, tjanst: "" }] : []),
     { ...filter, tjanst: "", ort: "" },
+    // Har knappt något bolag i registret området alls (El: två bolag i hela
+    // landet) är orten mer värd än området: visa bolagen på orten.
+    { ...filter, tjanst: "", omrade: "" },
   ];
   let forstaMedTraff = null;
   const provade = new Set();
