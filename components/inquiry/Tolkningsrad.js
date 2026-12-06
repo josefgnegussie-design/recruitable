@@ -36,10 +36,10 @@ export default function Tolkningsrad({ filters, behov, onRensaDetalj, andraHref 
   const [nytt, setBetyg] = useState(0);
   const betyg = nytt || sparat;
 
-  function taBortFilter(param) {
+  function taBortFilter(...param) {
     skickaSokHandelse(sokId, "andrad");
     const p = new URLSearchParams(searchParams.toString());
-    p.delete(param);
+    for (const n of param) p.delete(n);
     router.push(`${pathname}?${p.toString()}`);
   }
 
@@ -60,7 +60,10 @@ export default function Tolkningsrad({ filters, behov, onRensaDetalj, andraHref 
 
   const delar = [
     filters.omrade && { nyckel: "omrade", text: filters.omrade, ta: () => taBortFilter("omrade") },
-    filters.ort && { nyckel: "ort", text: filters.ort, ta: () => taBortFilter("ort") },
+    // Utan orten gäller inte heller närområdet runt den.
+    filters.ort && { nyckel: "ort", text: filters.ort, ta: () => taBortFilter("ort", "radie") },
+    filters.ort &&
+      filters.radie > 0 && { nyckel: "radie", text: `+ ${filters.radie} km runt`, ta: () => taBortFilter("radie") },
     filters.service && { nyckel: "tjanst", text: filters.service, ta: () => taBortFilter("tjanst") },
     ...detaljEtiketter({ antal: Number(behov.antal) || null, start: behov.start }).map((text, i) => {
       const falt = i === 0 && behov.antal ? "antal" : "start";

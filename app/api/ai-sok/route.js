@@ -4,6 +4,7 @@ import { tolka, MAX_TECKEN } from "@/lib/aiSok";
 import { hamtaBolag } from "@/lib/companiesRepo";
 import { tolkaEnkelt } from "@/lib/enkelTolkning";
 import { sparaSokning } from "@/lib/aiSokLogg";
+import { NARRADIER } from "@/lib/narOmrade";
 
 export const runtime = "nodejs";
 
@@ -61,7 +62,8 @@ export async function POST(request) {
 // Släpp därför filtren ett i taget, det minst avgörande först, tills minst
 // MIN_TRAFFAR bolag matchar: först tjänsten, sedan byts yrkesområdet mot det
 // närliggande som tolkningen föreslagit (undersköterska: omsorg eller vård),
-// sedan orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
+// sedan vidgas orten till närområdet, 25, 50 och 100 km (Partille: Göteborg,
+// Mölndal, Lerum), sedan släpps orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
 // någon träff alls, och ger inget steg en enda träff blir sökningen helt bred.
 const MIN_TRAFFAR = 3;
 
@@ -70,6 +72,9 @@ async function vidgaTillTraffar(filter, omradeAlt = "") {
     filter,
     { ...filter, tjanst: "" },
     ...(omradeAlt ? [{ ...filter, omrade: omradeAlt, tjanst: "" }] : []),
+    // Hellre grannkommunerna än hela landet: utan det gav en sökning i
+    // Partille bolag i Stockholm överst.
+    ...(filter.ort ? NARRADIER.map((radie) => ({ ...filter, tjanst: "", radie })) : []),
     { ...filter, tjanst: "", ort: "" },
     // Har knappt något bolag i registret området alls (El: två bolag i hela
     // landet) är orten mer värd än området: visa bolagen på orten.
@@ -80,7 +85,7 @@ async function vidgaTillTraffar(filter, omradeAlt = "") {
   const provade = new Set();
   for (const f of steg) {
     if (!f.omrade && !f.tjanst && !f.ort) break;
-    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}`;
+    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}|${f.radie || 0}`;
     if (provade.has(nyckel)) continue;
     provade.add(nyckel);
     try {

@@ -126,7 +126,7 @@ export default async function AdminOversikt({ searchParams }) {
     // rader i månaden, och listan med de senaste behöver ändå texterna.
     admin
       .from("ai_sokningar")
-      .select("skapad, text, ai, omrade, tjanst, ort, traffar, andrad, betyg, forfragan_skickad")
+      .select("skapad, text, ai, omrade, tjanst, ort, radie, traffar, andrad, betyg, forfragan_skickad")
       .gte("skapad", period.fran)
       .lt("skapad", period.till)
       .order("skapad", { ascending: false })
@@ -292,7 +292,7 @@ export default async function AdminOversikt({ searchParams }) {
                     <li key={`${r.skapad}-${i}`}>
                       <span className="ai-logg-text">{r.text}</span>
                       <span className="ai-logg-tolkning">
-                        {[r.omrade, r.ort, r.tjanst].filter(Boolean).join(" · ") || "inga filter"}
+                        {[r.omrade, r.ort && (r.radie ? `${r.ort} + ${r.radie} km` : r.ort), r.tjanst].filter(Boolean).join(" · ") || "inga filter"}
                         {r.ai ? "" : " (utan AI)"} · {r.traffar ?? "?"} bolag
                         {r.betyg > 0 ? " · 👍" : r.betyg < 0 ? " · 👎" : ""}
                         {r.andrad ? " · ändrad" : ""}

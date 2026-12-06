@@ -70,6 +70,8 @@ export default function AiSok({ lage = "start" }) {
     if (svar.omrade) params.set("omrade", svar.omrade);
     if (svar.tjanst) params.set("tjanst", svar.tjanst);
     if (svar.ort) params.set("ort", svar.ort);
+    // Orten hade för få bolag och sökningen vidgades till närområdet.
+    if (svar.ort && svar.radie) params.set("radie", String(svar.radie));
     if (svar.antal) params.set("antal", String(svar.antal));
     if (svar.start) params.set("start", svar.start);
     // Talar om för förfrågan att värdena kommer från AI:n, så att de markeras
@@ -79,7 +81,7 @@ export default function AiSok({ lage = "start" }) {
     // den loggade sökningen (lib/aiSokLogg.js).
     if (svar.sokId) params.set("sok", svar.sokId);
 
-    const etiketter = [svar.omrade, svar.ort, svar.tjanst, ...detaljEtiketter(svar)].filter(Boolean);
+    const etiketter = [svar.omrade, svar.ort && (svar.radie ? `${svar.ort} med omnejd` : svar.ort), svar.tjanst, ...detaljEtiketter(svar)].filter(Boolean);
     const url = `${mal}?${params.toString()}`;
     router.prefetch(url);
     if (etiketter.length) {

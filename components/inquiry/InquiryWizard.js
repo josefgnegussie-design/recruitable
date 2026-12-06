@@ -97,6 +97,7 @@ const VARNA_OVER = 15;
 function sorteringsText(filters) {
   const forst = [];
   if (filters.ort) forst.push("bolag med säte på orten");
+  if (filters.ort && filters.radie) forst.push("bolag i närmaste grannkommunerna");
   if (filters.omrade || filters.service) forst.push("bolag som själva angett den inriktning ni söker");
   const inledning = forst.length
     ? `Först visas ${forst.join(", sedan ")}. Vid lika träff kommer`
@@ -158,8 +159,9 @@ export default function InquiryWizard({ filters, results, totalt }) {
   // Ett förvalt bolag (från en profilsida) ingår i signaturen, så att ett äldre
   // utkast med andra bolag markerade inte skriver över förvalet.
   const filterSignature = useMemo(
-    () => [filters.omrade || "", filters.service || "", filters.ort || "", filters.bolag || ""].join("|"),
-    [filters.omrade, filters.service, filters.ort, filters.bolag]
+    () =>
+      [filters.omrade || "", filters.service || "", filters.ort || "", filters.radie || 0, filters.bolag || ""].join("|"),
+    [filters.omrade, filters.service, filters.ort, filters.radie, filters.bolag]
   );
 
   const { state: draft, setState: setDraft, patch, restored, clearDraft } = useSessionDraft(
@@ -449,11 +451,22 @@ export default function InquiryWizard({ filters, results, totalt }) {
                 <p className="hero-sub">
                   Visar {results.length}
                   {totalt > results.length ? ` av ${totalt}` : ""} bolag för{" "}
-                  {filters.omrade || "alla yrkesområden"} · {filters.ort || "alla orter"}.{" "}
+                  {filters.omrade || "alla yrkesområden"} ·{" "}
+                  {filters.ort ? (filters.radie ? `${filters.ort} med omnejd` : filters.ort) : "alla orter"}.{" "}
                   {results.length > FORVALDA
                     ? `De ${FORVALDA} som passar bäst är förvalda. Lägg till eller bocka ur efter behov.`
                     : "Bocka ur de ni inte vill skicka förfrågan till."}
                   {totalt > results.length && " Snäva in filtret om ni vill se fler."}
+                </p>
+              )}
+              {!filters.bolag && filters.ort && filters.radie > 0 && (
+                <p className="naromrade-not">
+                  Det fanns för få bolag i {filters.ort} för er sökning, så listan visar även bolag inom{" "}
+                  {filters.radie} km
+                  {filters.narKommuner?.length
+                    ? `: ${filters.narKommuner.slice(0, 6).join(", ")}${filters.narKommuner.length > 6 ? " med flera" : ""}`
+                    : ""}
+                  . Bolag i {filters.ort} står först, sedan de närmaste.
                 </p>
               )}
               {!filters.bolag && (filters.ai || filters.sok) && (

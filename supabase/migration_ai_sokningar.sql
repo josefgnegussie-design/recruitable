@@ -20,6 +20,8 @@ create table if not exists ai_sokningar (
   omrade text,
   tjanst text,
   ort text,
+  -- Kilometer runt orten när orten ensam hade för få bolag (lib/narOmrade.js).
+  radie smallint,
   antal integer,
   start text,
   tolkat jsonb not null default '{}',

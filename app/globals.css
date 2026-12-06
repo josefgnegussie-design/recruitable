@@ -1877,6 +1877,7 @@ a.oversikt-del:hover{border-color:var(--color-primary);}
 
 /* Rangordningen i förfrågningsguiden: förklaringen ovanför listan och skälen på korten. */
 .sorteringsnot{font-size:13.5px;color:var(--color-body);max-width:62ch;margin:0;}
+.naromrade-not{font-size:14px;color:var(--color-ink);max-width:62ch;margin:10px 0 0;padding:10px 14px;border-left:3px solid var(--color-accent, currentColor);background:var(--color-surface-2, rgba(0,0,0,.03));border-radius:4px;}
 .card-skal{margin:0 0 10px;}
 .card-skal .tag.tag-svarar{background:var(--color-primary);border-color:var(--color-primary);color:#fff;}
 

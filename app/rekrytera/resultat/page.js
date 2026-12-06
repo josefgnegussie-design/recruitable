@@ -4,6 +4,7 @@ import { hamtaBolag, hamtaBolagMedId, hamtaBolagMedSlug } from "@/lib/companiesR
 import { publikaBolag } from "@/lib/publikBolag";
 import { arId } from "@/lib/slug";
 import { arSokId } from "@/lib/sokId";
+import { kommunerInom, tolkaRadie } from "@/lib/narOmrade";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function PartnersResultPage({ searchParams }) {
     omrade: params.omrade || "",
     service: params.tjanst || "",
     ort: params.ort || "",
+    radie: params.ort ? tolkaRadie(params.radie) : 0,
     antal: tolkaAntal(params.antal),
     start: giltigStart(params.start) ? params.start : "",
     ai: params.ai === "1",
@@ -53,14 +55,23 @@ export default async function PartnersResultPage({ searchParams }) {
     omrade: filters.omrade,
     tjanst: filters.service,
     ort: filters.ort,
+    radie: filters.radie,
     antal: MAX_TRAFFAR,
     rangordna: true,
   });
+
+  // Grannkommunerna sökningen vidgats till, närmast först, för texten ovanför
+  // listan. Orten själv står först i listan och hoppas över.
+  if (filters.radie) {
+    filters.narKommuner = kommunerInom(filters.ort, filters.radie)
+      .slice(1)
+      .map((k) => k.kommun);
+  }
 
   // Korten hamnar i en klientkomponent, alltså i sidans egen källkod.
   // Nyckeln gör att guiden börjar om när filtret ändras på samma sida, till
   // exempel när en del av AI-tolkningen tas bort, så att förfrågans fält följer
   // med det nya filtret.
-  const nyckel = [filters.omrade, filters.service, filters.ort].join("|");
+  const nyckel = [filters.omrade, filters.service, filters.ort, filters.radie].join("|");
   return <InquiryWizard key={nyckel} filters={filters} results={publikaBolag(bolag)} totalt={totalt} />;
 }
