@@ -314,8 +314,8 @@ export default async function ProfilePage({ params }) {
                   {c.klassificeringHarledd ? (
                     <>
                       <p>
-                        Fokusområden och tjänster är <strong>härledda ur bolagsordningen</strong>,
-                        inte lämnade av bolaget.
+                        Fokusområden och tjänster är <strong>härledda ur bolagsnamnet och
+                        verksamhetsbeskrivningen hos Bolagsverket</strong>, inte lämnade av bolaget.
                       </p>
                       <p>
                         Ungefär ett bolag av fjorton får en inriktning som inte stämmer helt.
