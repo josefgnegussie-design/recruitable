@@ -4,6 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rateLimit";
 import { sendAcceptanceToRequester, sendRecipientDecisionToAdmin } from "@/lib/email";
 import { MAX_ORD_I_SVAR, fornamn, giltigtSvarsmeddelande } from "@/lib/inquiries";
+import { kreditkostnad, krediterText, sakerstallStartkrediter } from "@/lib/krediter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,7 +58,7 @@ export async function POST(request) {
     .select(
       "company_id, companies(name, slug), " +
         "inquiries(moderation_status, requester_company, requester_name, requester_email, " +
-        "description, search_role, city)"
+        "description, search_role, city, antal_personer)"
     )
     .eq("id", recipientId)
     .maybeSingle();
@@ -86,18 +87,57 @@ export async function POST(request) {
   // ska hitta raden via WHERE — och den policyn slår upp inquiries. Med bolagets
   // egen session träffade uppdateringen därför noll rader, helt tyst: knappen
   // Neka gjorde ingenting och inget fel syntes någonstans.
-  const { error } = await createAdminClient()
-    .from("inquiry_recipients")
-    .update({
-      status,
-      responded_at: new Date().toISOString(),
-      response_message: svarsmeddelande,
-    })
-    .eq("id", recipientId);
+  const admin = createAdminClient();
+  let saldo = null;
 
-  if (error) {
-    console.error("Kunde inte uppdatera status:", JSON.stringify(error));
-    return NextResponse.json({ error: "Kunde inte spara beslutet." }, { status: 500 });
+  if (status === "accepted") {
+    // Att acceptera är att låsa upp leaden, och det kostar krediter. Dragningen
+    // och statusbytet sker i en och samma transaktion i databasen
+    // (kredit_las_upp i migration_krediter.sql): två klick drar inte två gånger,
+    // och en förfrågan som redan låsts upp kostar inget att acceptera igen.
+    await sakerstallStartkrediter(admin, recipient.company_id);
+    const kostnad = kreditkostnad(recipient.inquiries);
+    const { data: utfall, error } = await admin.rpc("kredit_las_upp", {
+      p_recipient: recipientId,
+      p_user: user.id,
+      p_kostnad: kostnad,
+      p_meddelande: svarsmeddelande,
+    });
+
+    if (error || !utfall) {
+      console.error("Kunde inte låsa upp förfrågan:", JSON.stringify(error));
+      return NextResponse.json({ error: "Kunde inte spara beslutet." }, { status: 500 });
+    }
+
+    if (!utfall.ok) {
+      if (utfall.fel === "saknar_krediter") {
+        return NextResponse.json(
+          {
+            error: `Det kostar ${krediterText(kostnad)} att låsa upp förfrågan, och ni har ${krediterText(utfall.saldo)} kvar.`,
+            kod: "saknar_krediter",
+            saldo: utfall.saldo,
+            kostnad,
+          },
+          { status: 402 }
+        );
+      }
+      return NextResponse.json({ error: "Hittades inte." }, { status: 404 });
+    }
+    saldo = utfall.saldo;
+  } else {
+    const { error } = await admin
+      .from("inquiry_recipients")
+      .update({
+        status,
+        responded_at: new Date().toISOString(),
+        response_message: svarsmeddelande,
+      })
+      .eq("id", recipientId);
+
+    if (error) {
+      console.error("Kunde inte uppdatera status:", JSON.stringify(error));
+      return NextResponse.json({ error: "Kunde inte spara beslutet." }, { status: 500 });
+    }
   }
 
   const bolagsnamn = recipient.companies?.name || "Bolaget";
@@ -132,5 +172,5 @@ export async function POST(request) {
       : Promise.resolve(),
   ]);
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, saldo });
 }

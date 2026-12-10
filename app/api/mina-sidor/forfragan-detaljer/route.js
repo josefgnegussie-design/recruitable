@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { upphandlingForBolag } from "@/lib/inquiries";
+import { arUpplast, upphandlingForBolag } from "@/lib/inquiries";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { rateLimit } from "@/lib/rateLimit";
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 // Lämnar ut en förfrågans kontaktuppgifter (namn, e-post, roll, telefon) — men bara
 // om den inloggade användaren är verifierad admin för mottagande bolag OCH
-// förfrågan faktiskt är markerad som accepterad. Företagsnamn och ort syns
+// förfrågan är upplåst (betald med krediter, eller accepterad före krediterna). Företagsnamn och ort syns
 // redan innan dess i den vanliga listan, det är bara kontaktvägen som är låst.
 export async function POST(request) {
   const limited = await rateLimit(request, "forfragan-detaljer", 30, 3600);
@@ -43,7 +43,7 @@ export async function POST(request) {
   const { data: recipient } = await createAdminClient()
     .from("inquiry_recipients")
     .select(
-      "company_id, inquiry_id, status, inquiries(moderation_status, requester_name, requester_email, " +
+      "company_id, inquiry_id, status, upplast_at, inquiries(moderation_status, requester_name, requester_email, " +
         "requester_role, requester_phone, requester_company, requester_city, requester_website)"
     )
     .eq("id", recipientId)
@@ -67,7 +67,7 @@ export async function POST(request) {
     return NextResponse.json({ error: "Inte behörig." }, { status: 403 });
   }
 
-  if (recipient.status !== "accepted") {
+  if (!arUpplast(recipient)) {
     return NextResponse.json({ error: "Kontaktuppgifterna låses upp först när förfrågan accepterats." }, { status: 403 });
   }
 

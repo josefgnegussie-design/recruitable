@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useObesvarade } from "@/components/admin/MinaSidorTabs";
+import { useKrediter, useObesvarade } from "@/components/admin/MinaSidorTabs";
+import { LAGT_SALDO, krediterText } from "@/lib/krediter";
 
 function tal(n) {
   return n.toLocaleString("sv-SE");
@@ -13,6 +14,7 @@ function tal(n) {
 // samma ögonblick som bolaget svarar.
 export default function MinaSidorOversikt({ profil, profilvisningar, profiladress }) {
   const obesvarade = useObesvarade();
+  const { saldo } = useKrediter();
 
   return (
     <div className="mina-sidor-oversikt" role="region" aria-label="Översikt">
@@ -20,6 +22,14 @@ export default function MinaSidorOversikt({ profil, profilvisningar, profiladres
       <span className="oversikt-del">
         <b>{tal(obesvarade)}</b> {obesvarade === 1 ? "obesvarad förfrågan" : "obesvarade förfrågningar"}
       </span>
+      {/* Saldot står här eftersom det är det som avgör om bolaget kan låsa upp
+          förfrågningarna under. Lågt saldo markeras så att det fylls på i tid. */}
+      {saldo !== null && (
+        <Link href="/mina-sidor/krediter" className={`oversikt-del${saldo < LAGT_SALDO ? " lagt-saldo" : ""}`}>
+          <b>{krediterText(saldo)}</b> kvar
+          {saldo < LAGT_SALDO && <span className="oversikt-atgard">Köp fler</span>}
+        </Link>
+      )}
       {profil && (
         <Link
           href="/mina-sidor/profil"
