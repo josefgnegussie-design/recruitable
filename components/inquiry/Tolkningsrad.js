@@ -59,7 +59,11 @@ export default function Tolkningsrad({ filters, behov, onRensaDetalj, andraHref 
   }
 
   const delar = [
-    filters.omrade && { nyckel: "omrade", text: filters.omrade, ta: () => taBortFilter("omrade") },
+    // Det andra området gäller bara tillsammans med det första, så båda tas
+    // bort med det första. Det andra kan tas bort för sig.
+    filters.omrade && { nyckel: "omrade", text: filters.omrade, ta: () => taBortFilter("omrade", "omrade2") },
+    filters.omrade &&
+      filters.omrade2 && { nyckel: "omrade2", text: `+ ${filters.omrade2}`, ta: () => taBortFilter("omrade2") },
     // Utan orten gäller inte heller närområdet runt den.
     filters.ort && { nyckel: "ort", text: filters.ort, ta: () => taBortFilter("ort", "radie") },
     filters.ort &&

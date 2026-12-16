@@ -8,7 +8,7 @@ const FAQ = [
   {
     id: "rangordning",
     q: "Rangordnar eller rekommenderar ni bolag?",
-    a: "Vi rekommenderar inga enskilda bolag, och ingen kan betala för en bättre placering. Träfflistan sorteras efter hur väl bolagen passar det ni sökt på: bolag med säte på orten först, sedan de som själva angett yrkesområdet. Vid lika träff visas först bolag som kan svara er direkt via Recruitable, sedan bolag med auktorisation eller kollektivavtal och bolag med komplett profil. Övrig ordning blandas varje dag, så att inget bolag gynnas av sitt namn. Det är alltid ni som väljer vilka bolag som får förfrågan.",
+    a: "Vi rekommenderar inga enskilda bolag, och ingen kan betala för en bättre placering. Träfflistan sorteras efter hur väl bolagen passar det ni sökt på: bolag med säte på orten först, sedan de som själva angett yrkesområdet. Gäller sökningen en roll som hör till två yrkesområden, till exempel truckförare inom både lager och industri, visas bolag inom det första området före bolag som bara har det andra. Vid lika träff visas först bolag som kan svara er direkt via Recruitable, sedan bolag med auktorisation eller kollektivavtal och bolag med komplett profil. Övrig ordning blandas varje dag, så att inget bolag gynnas av sitt namn. Det är alltid ni som väljer vilka bolag som får förfrågan.",
   },
   {
     q: "Vilka bolag ingår i registret?",

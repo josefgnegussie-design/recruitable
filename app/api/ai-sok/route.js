@@ -78,6 +78,7 @@ export async function POST(request) {
   // Antal och start påverkar inte vilka bolag som visas, bara förfrågan.
   const { antal, start, omradeAlt, ...forsta } = tolkat;
   const { filter, totalt } = await vidgaTillTraffar(forsta, omradeAlt);
+  // omrade2 finns bara i filtret när rollen hör till två yrkesområden.
   const sokId = await sparaSokning({
     text,
     ai,
@@ -89,35 +90,40 @@ export async function POST(request) {
   return NextResponse.json({ ...filter, antal, start, tolkad: ai, sokId });
 }
 
+// En roll på gränsen mellan två yrkesområden söks i båda från början
+// (truckförare: lager och industri). Tidigare provades det andra området bara
+// när det första gav för få träffar, så en sökning på truckförare i Göteborg
+// missade industribemanare som WRKFRC: lagerbolagen räckte till tre träffar.
+//
 // Tre filter tillsammans kan bli så smalt att nästan inget bolag matchar, och
 // en tom eller nästan tom resultatsida är ett sämre svar än en lite bredare.
 // Släpp därför filtren ett i taget, det minst avgörande först, tills minst
-// MIN_TRAFFAR bolag matchar: först tjänsten, sedan byts yrkesområdet mot det
-// närliggande som tolkningen föreslagit (undersköterska: omsorg eller vård),
-// sedan vidgas orten till närområdet, 25, 50 och 100 km (Partille: Göteborg,
-// Mölndal, Lerum), sedan släpps orten och sist, om området är för tunt även i hela landet, området. Når inget steg dit används det smalaste steget som gav
-// någon träff alls, och ger inget steg en enda träff blir sökningen helt bred.
+// MIN_TRAFFAR bolag matchar: först tjänsten, sedan vidgas orten till
+// närområdet, 25, 50 och 100 km (Partille: Göteborg, Mölndal, Lerum), sedan
+// släpps orten och sist, om området är för tunt även i hela landet, området.
+// Når inget steg dit används det smalaste steget som gav någon träff alls, och
+// ger inget steg en enda träff blir sökningen helt bred.
 const MIN_TRAFFAR = 3;
 
-async function vidgaTillTraffar(filter, omradeAlt = "") {
+async function vidgaTillTraffar(forsta, omradeAlt = "") {
+  const filter = forsta.omrade && omradeAlt ? { ...forsta, omrade2: omradeAlt } : forsta;
   const steg = [
     filter,
     { ...filter, tjanst: "" },
-    ...(omradeAlt ? [{ ...filter, omrade: omradeAlt, tjanst: "" }] : []),
     // Hellre grannkommunerna än hela landet: utan det gav en sökning i
     // Partille bolag i Stockholm överst.
     ...(filter.ort ? NARRADIER.map((radie) => ({ ...filter, tjanst: "", radie })) : []),
     { ...filter, tjanst: "", ort: "" },
     // Har knappt något bolag i registret området alls (El: två bolag i hela
     // landet) är orten mer värd än området: visa bolagen på orten.
-    { ...filter, tjanst: "", omrade: "" },
+    { ...filter, tjanst: "", omrade: "", omrade2: "" },
   ];
   let forstaMedTraff = null;
   let forstaTotalt = null;
   const provade = new Set();
   for (const f of steg) {
     if (!f.omrade && !f.tjanst && !f.ort) break;
-    const nyckel = `${f.omrade}|${f.tjanst}|${f.ort}|${f.radie || 0}`;
+    const nyckel = `${f.omrade}|${f.omrade2 || ""}|${f.tjanst}|${f.ort}|${f.radie || 0}`;
     if (provade.has(nyckel)) continue;
     provade.add(nyckel);
     try {
