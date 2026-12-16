@@ -116,6 +116,8 @@ export default function AiSok({ lage = "start" }) {
     const params = new URLSearchParams({ beskrivning: beskrivning.slice(0, MAX_TECKEN) });
     const mal = "/rekrytera/resultat";
     if (svar.omrade) params.set("omrade", svar.omrade);
+    // Rollen hör till två yrkesområden och sökningen gäller båda.
+    if (svar.omrade && svar.omrade2) params.set("omrade2", svar.omrade2);
     if (svar.tjanst) params.set("tjanst", svar.tjanst);
     if (svar.ort) params.set("ort", svar.ort);
     // Orten hade för få bolag och sökningen vidgades till närområdet.
@@ -129,7 +131,7 @@ export default function AiSok({ lage = "start" }) {
     // den loggade sökningen (lib/aiSokLogg.js).
     if (svar.sokId) params.set("sok", svar.sokId);
 
-    const etiketter = [svar.omrade, svar.ort && (svar.radie ? `${svar.ort} med omnejd` : svar.ort), svar.tjanst, ...detaljEtiketter(svar)].filter(Boolean);
+    const etiketter = [svar.omrade, svar.omrade && svar.omrade2, svar.ort && (svar.radie ? `${svar.ort} med omnejd` : svar.ort), svar.tjanst, ...detaljEtiketter(svar)].filter(Boolean);
     const url = `${mal}?${params.toString()}`;
     router.prefetch(url);
     if (etiketter.length) {

@@ -5,6 +5,7 @@ import { publikaBolag } from "@/lib/publikBolag";
 import { arId } from "@/lib/slug";
 import { arSokId } from "@/lib/sokId";
 import { kommunerInom, tolkaRadie } from "@/lib/narOmrade";
+import { YRKESOMRADEN } from "@/lib/taxonomy";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,12 @@ export default async function PartnersResultPage({ searchParams }) {
   const filters = {
     beskrivning: params.beskrivning || "",
     omrade: params.omrade || "",
+    // Andra yrkesområdet för en roll på gränsen (AI-sökfältet, /api/ai-sok).
+    // Bara ett känt område, och bara tillsammans med det första.
+    omrade2:
+      params.omrade && params.omrade2 !== params.omrade && Object.hasOwn(YRKESOMRADEN, params.omrade2 || "")
+        ? params.omrade2
+        : "",
     service: params.tjanst || "",
     ort: params.ort || "",
     radie: params.ort ? tolkaRadie(params.radie) : 0,
@@ -53,6 +60,7 @@ export default async function PartnersResultPage({ searchParams }) {
 
   const { bolag, totalt } = await hamtaBolag({
     omrade: filters.omrade,
+    omrade2: filters.omrade2,
     tjanst: filters.service,
     ort: filters.ort,
     radie: filters.radie,
@@ -72,6 +80,6 @@ export default async function PartnersResultPage({ searchParams }) {
   // Nyckeln gör att guiden börjar om när filtret ändras på samma sida, till
   // exempel när en del av AI-tolkningen tas bort, så att förfrågans fält följer
   // med det nya filtret.
-  const nyckel = [filters.omrade, filters.service, filters.ort, filters.radie].join("|");
+  const nyckel = [filters.omrade, filters.omrade2, filters.service, filters.ort, filters.radie].join("|");
   return <InquiryWizard key={nyckel} filters={filters} results={publikaBolag(bolag)} totalt={totalt} />;
 }
