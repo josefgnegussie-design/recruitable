@@ -9,6 +9,7 @@ const SIDOR = [
   { href: "/admin/moderera-forfragningar", etikett: "Granska förfrågningar", ko: "forfragningar" },
   { href: "/admin/kontoansokningar", etikett: "Kontoansökningar", ko: "ansokningar" },
   { href: "/admin/sammanslagningar", etikett: "Sammanslagningar", ko: "sammanslagningar" },
+  { href: "/admin/yrkesomraden", etikett: "Yrkesområden", ko: "yrkesomraden" },
   { href: "/admin/logg", etikett: "Loggbok" },
 ];
 

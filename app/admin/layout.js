@@ -26,7 +26,7 @@ export default async function AdminLayout({ children }) {
   if (!isPlatformAdmin(user.email)) redirect("/");
 
   const admin = createAdminClient();
-  const [forfragningar, ansokningar, sammanslagningar, avregistrerade] = await Promise.all([
+  const [forfragningar, ansokningar, sammanslagningar, avregistrerade, yrkesomraden] = await Promise.all([
     admin.from("inquiries").select("id", { count: "exact", head: true }).eq("moderation_status", "pending"),
     admin
       .from("company_admins")
@@ -44,6 +44,8 @@ export default async function AdminLayout({ children }) {
       .not("deregistered_at", "is", null)
       .is("retired_at", null)
       .is("deregistration_handled_at", null),
+    // AI-agentens förslag på yrkesområden som väntar på beslut.
+    admin.from("yrkesomrade_forslag").select("id", { count: "exact", head: true }).eq("status", "ny"),
   ]);
 
   return (
@@ -60,6 +62,7 @@ export default async function AdminLayout({ children }) {
             forfragningar: forfragningar.count ?? 0,
             ansokningar: ansokningar.count ?? 0,
             sammanslagningar: (sammanslagningar.count ?? 0) + (avregistrerade.count ?? 0),
+            yrkesomraden: yrkesomraden.count ?? 0,
           }}
         />
       </div>
