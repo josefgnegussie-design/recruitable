@@ -143,6 +143,10 @@ export async function POST(request) {
     // bolag. Numret kommer från bolaget självt i ansökan, så det fylls i här.
     // Ett befintligt nummer skrivs aldrig över — skiljer de sig åt är det
     // något att titta på, inte något att tysta.
+    // Ett bolag som tar över sin profil är verksamt och vill synas. Var det
+    // dolt för att det låg utanför registerurvalet visas det igen.
+    await admin.from("companies").update({ dold_at: null, dold_skal: null }).eq("id", bolagId).not("dold_at", "is", null);
+
     if (!finns.org_number && ansokan.claimed_org_number) {
       await admin
         .from("companies")
