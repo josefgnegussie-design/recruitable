@@ -34,8 +34,13 @@ export default async function YrkesomradenPage() {
       .order("ar_bemanningsbolag", { ascending: true })
       .order("skapad_at", { ascending: true })
       .limit(200),
-    admin.from("companies").select("id", { count: "exact", head: true }).not("ai_granskad_at", "is", null),
-    admin.from("companies").select("id", { count: "exact", head: true }).is("retired_at", null),
+    admin
+      .from("companies")
+      .select("id", { count: "exact", head: true })
+      .not("ai_granskad_at", "is", null)
+      .is("retired_at", null)
+      .is("dold_at", null),
+    admin.from("companies").select("id", { count: "exact", head: true }).is("retired_at", null).is("dold_at", null),
     admin.from("yrkesomrade_forslag").select("id", { count: "exact", head: true }).eq("status", "tillampad"),
   ]);
 
